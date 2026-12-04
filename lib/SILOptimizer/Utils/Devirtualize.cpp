@@ -1474,6 +1474,10 @@ swift::tryDevirtualizeWitnessMethod(SILPassManager *pm, ApplySite applySite,
 std::pair<ApplySite, bool>
 swift::tryDevirtualizeApply(SILPassManager *pm, ApplySite applySite, ClassHierarchyAnalysis *cha,
                             OptRemark::Emitter *ore, bool isMandatory) {
+  if (auto fas = FullApplySite::isa(applySite.getInstruction())) {
+    if (fas.isMustTailCall())
+      return {ApplySite(), false};
+  }
   LLVM_DEBUG(llvm::dbgs() << "    Trying to devirtualize: "
                           << *applySite.getInstruction());
 
@@ -1547,6 +1551,8 @@ swift::tryDevirtualizeApply(SILPassManager *pm, ApplySite applySite, ClassHierar
 
 bool swift::canDevirtualizeApply(FullApplySite applySite,
                                  ClassHierarchyAnalysis *cha) {
+  if (applySite.isMustTailCall())
+    return false;
   LLVM_DEBUG(llvm::dbgs() << "    Trying to devirtualize: "
                           << *applySite.getInstruction());
 

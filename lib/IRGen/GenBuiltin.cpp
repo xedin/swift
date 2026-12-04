@@ -1528,6 +1528,9 @@ void irgen::emitBuiltinCall(IRGenFunction &IGF, const BuiltinInfo &Builtin,
     // should be a true unreachable terminator right after.
     return;
   }
+
+  case BuiltinValueKind::MustTailInvariant:
+    return;
   
   case BuiltinValueKind::ZeroInitializer: {
     if (args.size() > 0) {

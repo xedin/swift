@@ -2723,6 +2723,8 @@ static bool canReplaceConvertedCallee(
 }
 
 bool SimplifyCFG::simplifyTryApplyBlock(TryApplyInst *TAI) {
+  if (TAI->isMustTailCall())
+    return false;
   SILValue Callee;
   SILType CalleeType;
 

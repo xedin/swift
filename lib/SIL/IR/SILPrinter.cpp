@@ -1821,6 +1821,8 @@ public:
       *this << "[nothrow] ";
     if (AI->isNonAsync())
       *this << "[noasync] ";
+    if (AI->isMustTailCall())
+      *this << "[musttail] ";
     if (auto isolationCrossing = AI->getIsolationCrossing()) {
       auto callerIsolation = isolationCrossing->getCallerIsolation();
       if (callerIsolation != ActorIsolation::Unspecified) {
@@ -1849,6 +1851,8 @@ public:
   void visitTryApplyInst(TryApplyInst *AI) {
     if (AI->isNonAsync())
       *this << "[noasync] ";
+    if (AI->isMustTailCall())
+      *this << "[musttail] ";
     visitApplyInstBase(AI);
     *this << ", normal " << Ctx.getID(AI->getNormalBB());
     *this << ", error " << Ctx.getID(AI->getErrorBB());

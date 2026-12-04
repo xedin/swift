@@ -4132,6 +4132,7 @@ static OpaqueBuiltinKind classifyOpaqueBuiltin(BuiltinInst *bi) {
   case BuiltinValueKind::CmpXChg:
   case BuiltinValueKind::CondFailMessage:
   case BuiltinValueKind::CondUnreachable:
+  case BuiltinValueKind::MustTailInvariant:
   case BuiltinValueKind::ConvertTaskToJob:
   case BuiltinValueKind::DeallocErrorBoxTyped:
   case BuiltinValueKind::DeallocRaw:

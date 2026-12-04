@@ -335,6 +335,7 @@ extension ApplySite {
                                          arguments: newArguments,
                                          isNonThrowing: applyInst.isNonThrowing || calleeHasErrorResult,
                                          isNonAsync: applyInst.isNonAsync,
+                                         isMustTailCall: applyInst.isMustTailCall,
                                          specializationInfo: applyInst.specializationInfo,
                                          argumentLocationsFrom: self)
       applyInst.replace(with: newApply, context)
@@ -359,6 +360,7 @@ extension ApplySite {
                                             arguments: newArguments,
                                             normalBlock: tryApply.normalBlock, errorBlock: tryApply.errorBlock,
                                             isNonAsync: tryApply.isNonAsync,
+                                            isMustTailCall: tryApply.isMustTailCall,
                                             specializationInfo: tryApply.specializationInfo,
                                             argumentLocationsFrom: self)
       context.erase(instruction: tryApply)

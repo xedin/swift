@@ -2700,7 +2700,7 @@ instructions and is not intended to be used in SILGen today.
 ### apply
 
 ```
-sil-instruction ::= 'apply' '[nothrow]'? sil-actor-isolation-callee?
+sil-instruction ::= 'apply' '[nothrow]'? '[musttail]'? sil-actor-isolation-callee?
                       sil-actor-isolation-caller? sil-value
                       sil-apply-substitution-list?
                       '(' (sil-value (',' sil-value)*)? ')'
@@ -2738,6 +2738,14 @@ have an error result, except the instruction has the `nothrow` attribute
 set. The `nothrow` attribute specifies that the callee has an error
 result but does not actually throw. For the regular case of calling a
 function with error result, use `try_apply`.
+
+The `musttail` attribute makes the call a guaranteed tail call, as written
+with a `become` statement: it must be lowered to a call that reuses the
+caller's frame. In canonical SIL nothing that emits code may come between a
+`musttail` apply and the `return` (or `throw`) it reaches, and its callee
+must have the same lowered signature as the calling function. A function that
+contains a `musttail` call is not inlined, specialized, or given a different
+signature by the optimizer.
 
 NB: If the callee value is of a thick function type, `apply` currently
 consumes the callee value at +1 strong retain count.
@@ -5729,7 +5737,7 @@ neither `copy_on_success` nor `take_on_success` can implement `is` or
 ### try_apply
 
 ```
-sil-terminator ::= 'try_apply' sil-value
+sil-terminator ::= 'try_apply' '[musttail]'? sil-value
                       sil-apply-substitution-list?
                       '(' (sil-value (',' sil-value)*)? ')'
                       ':' sil-type
@@ -5752,7 +5760,10 @@ it returns with `throw`).
 
 `%0` must have a function type with an error result.
 
-The rules on generic substitutions are identical to those of `apply`.
+The rules on generic substitutions and on the `musttail` attribute are
+identical to those of `apply`. For a `musttail` `try_apply`, both the normal
+and the error destination must reach a `return` or `throw` without running
+code.
 
 ### await_async_continuation
 
