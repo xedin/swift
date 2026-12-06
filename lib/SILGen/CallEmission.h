@@ -1133,12 +1133,14 @@ private:
   bool NoThrows;
   /// Is this a 'reasync' function that is known not to 'await'?
   bool NoAsync;
+  /// Is this the call of a 'become' statement, a guaranteed tail call?
+  bool MustTail;
 
 public:
-  CallSite(SILLocation loc, PreparedArguments &&args,
-           bool isNoThrows=false, bool isNoAsync=false)
-      : Loc(loc), Args(std::move(args)),
-        NoThrows(isNoThrows), NoAsync(isNoAsync) {
+  CallSite(SILLocation loc, PreparedArguments &&args, bool isNoThrows = false,
+           bool isNoAsync = false, bool isMustTail = false)
+      : Loc(loc), Args(std::move(args)), NoThrows(isNoThrows),
+        NoAsync(isNoAsync), MustTail(isMustTail) {
     assert(Args.isValid());
   }
 
@@ -1148,6 +1150,8 @@ public:
   bool isNoThrows() const { return NoThrows; }
 
   bool isNoAsync() const { return NoAsync; }
+
+  bool isMustTail() const { return MustTail; }
 
   /// Evaluate arguments and begin any inout formal accesses.
   void emit(SILGenFunction &SGF, AbstractionPattern origFormalType,

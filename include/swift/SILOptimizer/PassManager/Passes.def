@@ -73,6 +73,8 @@ PASS(UnownedCopyElimination, "unowned-copy-elimination",
      "Remove copies of unowned values which are not needed to keep the referenced object alive")
 PASS(AssumeSingleThreaded, "sil-assume-single-threaded",
      "Assume Single-Threaded Environment")
+PASS(BecomeTailCallChecker, "become-tail-call-checker",
+     "Prepare and diagnose guaranteed tail calls ('become')")
 PASS(BooleanLiteralFolding, "boolean-literal-folding",
      "Constant folds initializers of boolean literals")
 PASS(CommonSubexpressionElimination, "common-subexpression-elimination",
