@@ -269,6 +269,7 @@ public:
 
   void completeReturnStmt(CodeCompletionExpr *E) override;
   void completeThenStmt(CodeCompletionExpr *E) override;
+  void completeBecomeStmt(CodeCompletionExpr *E) override;
   void completeYieldStmt(CodeCompletionExpr *E,
                          std::optional<unsigned> yieldIndex) override;
   void completeAfterPoundExpr(CodeCompletionExpr *E,
@@ -536,6 +537,12 @@ void CodeCompletionCallbacksImpl::completeThenStmt(CodeCompletionExpr *E) {
   Desc.CurDeclContext = P.CurDeclContext;
   Desc.CodeCompleteTokenExpr = E;
   Desc.Kind = CompletionKind::ThenStmtExpr;
+}
+
+void CodeCompletionCallbacksImpl::completeBecomeStmt(CodeCompletionExpr *E) {
+  CurDeclContext = P.CurDeclContext;
+  CodeCompleteTokenExpr = E;
+  Kind = CompletionKind::BecomeStmtExpr;
 }
 
 void CodeCompletionCallbacksImpl::completeYieldStmt(
@@ -823,6 +830,10 @@ static void addStmtKeywords(CodeCompletionResultSink &Sink, DeclContext *DC,
   };
 #define STMT_KEYWORD(kw) AddStmtKeyword(#kw, CodeCompletionKeywordKind::kw_##kw);
 #include "swift/AST/TokenKinds.def"
+  if (MaybeFuncBody &&
+      DC->getASTContext().LangOpts.hasFeature(Feature::BecomeStatements)) {
+    addKeyword(Sink, "become", CodeCompletionKeywordKind::None, "", flair);
+  }
 }
 
 static void addCaseStmtKeywords(CodeCompletionResultSink &Sink) {
@@ -1008,6 +1019,7 @@ void CodeCompletionPerformer::addKeywords(CodeCompletionResultSink &Sink,
     addKeywordsAfterReturn(Sink, Desc.CurDeclContext);
     LLVM_FALLTHROUGH;
   case CompletionKind::ThenStmtExpr:
+  case CompletionKind::BecomeStmtExpr:
   case CompletionKind::YieldStmtExpr:
   case CompletionKind::ForEachSequence:
     addSuperKeyword(Sink, Desc.CurDeclContext);
@@ -1592,6 +1604,7 @@ void CodeCompletionPerformer::globalCompletion(SourceLoc CompletionLoc,
   switch (Desc.Kind) {
   case CompletionKind::CaseStmtBeginning:
   case CompletionKind::ThenStmtExpr:
+  case CompletionKind::BecomeStmtExpr:
     AddUnresolvedMemberCompletions = true;
     break;
   default:
@@ -1683,6 +1696,7 @@ void CodeCompletionPerformer::perform() {
   case CompletionKind::ReturnStmtExpr:
   case CompletionKind::YieldStmtExpr:
   case CompletionKind::ThenStmtExpr:
+  case CompletionKind::BecomeStmtExpr:
     globalCompletion(CompletionLoc, MaybeFuncBody);
     return;
   case CompletionKind::AfterPoundExpr:
@@ -1723,6 +1737,7 @@ void CodeCompletionPerformer::perform() {
   case CompletionKind::ReturnStmtExpr:
   case CompletionKind::YieldStmtExpr:
   case CompletionKind::ThenStmtExpr:
+  case CompletionKind::BecomeStmtExpr:
     llvm_unreachable("should be already handled");
     return;
 

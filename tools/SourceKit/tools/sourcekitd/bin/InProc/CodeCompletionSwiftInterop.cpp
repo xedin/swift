@@ -568,6 +568,8 @@ swiftide_completion_result_get_kind(swiftide_completion_response_t _response) {
     return SWIFTIDE_COMPLETION_KIND_TYPESIMPLEINVERTED;
   case CompletionKind::ThenStmtExpr:
     return SWIFTIDE_COMPLETION_KIND_THENSTMTEXPR;
+  case CompletionKind::BecomeStmtExpr:
+    return SWIFTIDE_COMPLETION_KIND_BECOMESTMTEXPR;
   }
 }
 
