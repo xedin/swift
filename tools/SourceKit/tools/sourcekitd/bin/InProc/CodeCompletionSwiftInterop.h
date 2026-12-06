@@ -124,6 +124,7 @@ typedef enum swiftide_completion_kind_t: uint32_t {
   SWIFTIDE_COMPLETION_KIND_TYPEATTRINHERITANCEBEGINNING = 43,
   SWIFTIDE_COMPLETION_KIND_TYPESIMPLEINVERTED = 44,
   SWIFTIDE_COMPLETION_KIND_FILEDEFAULT = 45,
+  SWIFTIDE_COMPLETION_KIND_BECOMESTMTEXPR = 46,
 } swiftide_completion_kind_t;
 
 typedef enum swiftide_completion_item_kind_t: uint32_t {
