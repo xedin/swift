@@ -100,6 +100,7 @@ Or upgrade all warnings except deprecated declaration to errors:
 - <doc:preconcurrency-import>
 - <doc:foreign-reference-type>
 - <doc:getting-non-sendable-values-out-of-actors>
+- <doc:guaranteed-tail-call>
 - <doc:heap-allocation>
 - <doc:return-type-implicit-copy>
 - <doc:implicit-force-unwrap>
