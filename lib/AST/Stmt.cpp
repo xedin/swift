@@ -388,18 +388,15 @@ SourceRange BecomeStmt::getSourceRange() const {
 
 ApplyExpr *BecomeStmt::getCall() const {
   Expr *E = getResult();
-  while (true) {
-    if (auto *paren = dyn_cast<ParenExpr>(E)) {
-      E = paren->getSubExpr();
-    } else if (auto *tryE = dyn_cast<TryExpr>(E)) {
-      E = tryE->getSubExpr();
-    } else {
-      break;
-    }
-  }
+  if (!E)
+    return nullptr;
+
+  E = E->getSemanticsProvidingExpr();
+
   auto *call = dyn_cast<ApplyExpr>(E);
   if (!call || isa<SelfApplyExpr>(call))
     return nullptr;
+
   return call;
 }
 
