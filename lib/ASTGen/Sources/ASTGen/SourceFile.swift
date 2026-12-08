@@ -122,6 +122,7 @@ extension Parser.LanguageFeatures {
     mapFeature(.OnceFunctions, to: .onceFunctions)
     mapFeature(.CoroutineFunctions, to: .coroutineFunctions)
     mapFeature(.ExtendedSpecializedAttribute, to: .extendedSpecializedAttribute)
+
     // Likewise, the C++ parser always reads `-> yield T` as a yield result and
     // leaves it to the type checker to require the feature.
     insert(.singleYieldFunctions)
@@ -130,6 +131,8 @@ extension Parser.LanguageFeatures {
     if context.majorLanguageVersion < 6, !context.langOpts.hasFeature(.BareSlashRegexLiterals) {
       insert(.disableBareSlashRegexLiterals)
     }
+
+    mapFeature(.BecomeStatements, to: .becomeStatements)
   }
 }
 
