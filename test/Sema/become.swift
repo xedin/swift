@@ -75,6 +75,17 @@ func inClosure() -> Int {
   return f()
 }
 
+func inIfExprInsideClosure() -> Int {
+  let f: () -> Int = {
+    if true {
+      become callee(1) // expected-error {{'become' is not supported in a closure}}
+    } else {
+      0
+    }
+  }
+  return f()
+}
+
 func inMultiStmtClosure() -> Int {
   let f: () -> Int = {
     let x = 1
