@@ -1146,6 +1146,35 @@ private:
     createConjunction({resultElt}, locator);
   }
 
+  void visitBecomeStmt(BecomeStmt *becomeStmt) {
+    auto funcRef = AnyFunctionRef::fromDeclContext(context.getAsDeclContext());
+    if (!funcRef || TypeChecker::getBecomeUnsupportedContext(*funcRef)) {
+      if (!cs.shouldAttemptFixes()) {
+        hadError = true;
+        return;
+      }
+
+      (void)cs.recordFix(IgnoreBecomeInClosure::create(
+          cs, cs.getConstraintLocator(becomeStmt)));
+    }
+
+    // Still generate constraints for the tail-called expression against the
+    // enclosing result type so that multi-statement closures infer parameter
+    // and result types and support code completion inside 'become'.
+    auto *resultExpr = becomeStmt->getResult();
+    auto contextualResultInfo = getContextualResultInfoFor(/*hasResult=*/true);
+    SyntacticElementTarget target(resultExpr, context.getAsDeclContext(),
+                                  contextualResultInfo);
+
+    if (cs.generateConstraints(target)) {
+      hadError = true;
+      return;
+    }
+
+    cs.setContextualInfo(target.getAsExpr(), contextualResultInfo);
+    cs.setTargetFor(becomeStmt->getResult(), target);
+  }
+
   ContextualTypeInfo getContextualResultInfoFor(bool hasResult) const {
     auto funcRef = AnyFunctionRef::fromDeclContext(context.getAsDeclContext());
     if (!funcRef)
@@ -1178,35 +1207,6 @@ private:
   }
   UNSUPPORTED_STMT(Yield)
 #undef UNSUPPORTED_STMT
-
-  void visitBecomeStmt(BecomeStmt *becomeStmt) {
-    // A 'become' inside an if/switch/do expression is already diagnosed by
-    // JumpOutOfContextFinder. Otherwise check whether the enclosing context
-    // supports 'become'.
-    if (!context.getAsSingleValueStmtExpr()) {
-      auto funcRef = AnyFunctionRef::fromDeclContext(context.getAsDeclContext());
-      if (!funcRef || TypeChecker::getBecomeUnsupportedContext(*funcRef)) {
-        (void)cs.recordFix(
-            IgnoreBecomeInClosure::create(cs, cs.getConstraintLocator(becomeStmt)));
-      }
-    }
-
-    // Still generate constraints for the tail-called expression against the
-    // enclosing result type so that multi-statement closures infer parameter
-    // and result types and support code completion inside 'become'.
-    auto *resultExpr = becomeStmt->getResult();
-    auto contextualResultInfo = getContextualResultInfoFor(/*hasResult=*/true);
-    SyntacticElementTarget target(resultExpr, context.getAsDeclContext(),
-                                  contextualResultInfo);
-
-    if (cs.generateConstraints(target)) {
-      hadError = true;
-      return;
-    }
-
-    cs.setContextualInfo(target.getAsExpr(), contextualResultInfo);
-    cs.setTargetFor(becomeStmt->getResult(), target);
-  }
 
 private:
   ContextualTypeInfo getContextForCondition() const {
