@@ -1,13 +1,20 @@
 // RUN: %empty-directory(%t)
-// RUN: %target-swiftc_driver -Xfrontend -enable-experimental-feature -Xfrontend BecomeStatements -Onone -o %t/a.out %s
+// RUN: %target-swiftc_driver -Xfrontend -enable-experimental-feature -Xfrontend BecomeStatements -o %t/a.out %s
 // RUN: %target-codesign %t/a.out
 // RUN: %target-run %t/a.out | %FileCheck %s
+
+// The guaranteed tail call survives optimization: the optimizer does not
+// inline a function that makes one into a caller, where the call would no
+// longer be in tail position.
+
 // RUN: %target-swiftc_driver -Xfrontend -enable-experimental-feature -Xfrontend BecomeStatements -O -o %t/a.out.O %s
 // RUN: %target-codesign %t/a.out.O
 // RUN: %target-run %t/a.out.O | %FileCheck %s
+
 // RUN: %target-swiftc_driver -Xfrontend -enable-experimental-feature -Xfrontend BecomeStatements -Osize -o %t/a.out.Osize %s
 // RUN: %target-codesign %t/a.out.Osize
 // RUN: %target-run %t/a.out.Osize | %FileCheck %s
+
 // RUN: %target-swiftc_driver -Xfrontend -enable-experimental-feature -Xfrontend BecomeStatements -O -g -o %t/a.out.Og %s
 // RUN: %target-codesign %t/a.out.Og
 // RUN: %target-run %t/a.out.Og | %FileCheck %s
@@ -17,6 +24,58 @@
 // REQUIRES: swift_feature_BecomeStatements
 // REQUIRES: CPU=arm64 || CPU=x86_64
 // UNSUPPORTED: OS=windows-msvc
+
+// A mutually-recursive chain of guaranteed tail calls must run in O(1) stack:
+// without guaranteed TCO this would overflow long before 100 million frames.
+func ping(_ n: Int) -> Int {
+  if n == 0 { return 0 }
+  become pong(n - 1)
+}
+func pong(_ n: Int) -> Int {
+  if n == 0 { return 0 }
+  become ping(n - 1)
+}
+
+// CHECK: 0
+print(ping(100_000_000))
+
+// Handing an owned reference to the callee, and destroying a local the call
+// does not use, both happen before the jump: a mutually recursive chain that
+// carries a class instance runs in O(1) stack and frees each local once.
+
+final class Counter {
+  var n: Int
+  init(_ n: Int) { self.n = n }
+}
+
+final class Tracked {
+  static var live = 0
+  init() { Tracked.live += 1 }
+  deinit { Tracked.live -= 1 }
+}
+
+typealias Step = @convention(thin) (consuming Counter) -> Int
+
+func even(_ c: consuming Counter) -> Int {
+  if c.n == 0 { return 1 }
+  let scratch = Tracked()   // destroyed before the tail call
+  _ = scratch
+  c.n -= 1
+  become odd(c)
+}
+
+func odd(_ c: consuming Counter) -> Int {
+  if c.n == 0 { return 0 }
+  c.n -= 1
+  become steps[0](c)
+}
+
+let steps: [Step] = [even]
+
+// CHECK: 1
+print(even(Counter(10_000_000)))
+// CHECK-NEXT: live: 0
+print("live: \(Tracked.live)")
 
 // Guaranteed tail calls between methods, between generic functions, through a
 // class's vtable, with arguments passed on the stack and with large structs:
