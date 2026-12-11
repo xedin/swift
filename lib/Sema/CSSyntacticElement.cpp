@@ -2132,53 +2132,27 @@ private:
     return thenStmt;
   }
 
+  ASTNode visitBecomeStmt(BecomeStmt *becomeStmt) {
+    auto *resultExpr = becomeStmt->getResult();
+    auto target = solution.getTargetFor(resultExpr);
+    ASSERT(target);
+
+    if (auto newResultTarget = rewriter.rewriteTarget(*target)) {
+      resultExpr = newResultTarget->getAsExpr();
+    } else {
+      hadError = true;
+    }
+
+    becomeStmt->setResult(resultExpr);
+
+    return becomeStmt;
+  }
+
 #define UNSUPPORTED_STMT(STMT) ASTNode visit##STMT##Stmt(STMT##Stmt *) { \
       llvm_unreachable("Unsupported statement kind " #STMT);          \
   }
   UNSUPPORTED_STMT(Yield)
 #undef UNSUPPORTED_STMT
-
-  ASTNode visitBecomeStmt(BecomeStmt *becomeStmt) {
-    auto &cs = solution.getConstraintSystem();
-    auto *resultExpr = becomeStmt->getResult();
-    if (auto target = solution.getTargetFor(resultExpr)) {
-      auto resultType = getContextualResultType();
-      auto resultExprType =
-          solution.simplifyType(solution.getType(resultExpr))->getRValueType();
-      bool ignoredInVoid = resultType && resultType->isVoid() &&
-                           !resultExprType->isVoid();
-      if (ignoredInVoid) {
-        target->setExprConversionType(Type());
-        target->setExprContextualTypePurpose(CTP_Unused);
-      } else if (resultType) {
-        target->setExprConversionType(resultType);
-      }
-
-      if (auto newResultTarget = rewriter.rewriteTarget(*target)) {
-        resultExpr = newResultTarget->getAsExpr();
-      } else {
-        hadError = true;
-      }
-      becomeStmt->setResult(resultExpr);
-
-      auto *becomeLoc = cs.getConstraintLocator(becomeStmt);
-      bool hadUnsupportedFix = llvm::any_of(
-          solution.Fixes, [&](const ConstraintFix *fix) {
-            return fix->getKind() == FixKind::IgnoreBecomeInClosure &&
-                   fix->getLocator() == becomeLoc;
-          });
-      if (!hadUnsupportedFix) {
-        if (ignoredInVoid) {
-          cs.getASTContext().Diags.diagnose(
-              becomeStmt->getBecomeLoc(), diag::become_result_conversion,
-              resultExprType, resultType);
-        } else {
-          TypeChecker::diagnoseBecomeOperand(cs.getASTContext(), becomeStmt);
-        }
-      }
-    }
-    return becomeStmt;
-  }
 
 public:
   /// Apply the solution to the context and return updated statement.
