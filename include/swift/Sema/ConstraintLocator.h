@@ -83,6 +83,8 @@ enum ContextualTypePurpose : uint8_t {
 
   CTP_ExprPattern,      ///< `~=` operator application associated with expression
                         /// pattern.
+
+  CTP_BecomeStmt,       ///< A call specified to `become` statement.
 };
 
 namespace constraints {

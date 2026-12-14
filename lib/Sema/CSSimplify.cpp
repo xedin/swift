@@ -5158,6 +5158,14 @@ repairViaOptionalUnwrap(ConstraintSystem &cs, Type fromType, Type toType,
   if (!fromType->getOptionalObjectType() || toType->is<TypeVariableType>())
     return false;
 
+  // `become ...` statements don't support optional unwraps to match the
+  // contextual type because it would have to happen after the call.
+  if (auto last = locator.last()) {
+    auto contextualType = last->getAs<LocatorPathElt::ContextualType>();
+    if (contextualType && contextualType->getPurpose() == CTP_BecomeStmt)
+      return false;
+  }
+
   // If we have an optional type, try to force-unwrap it.
   // FIXME: Should we also try '?'?
   auto *anchor = locator.trySimplifyToExpr();
@@ -16989,6 +16997,7 @@ void ConstraintSystem::addContextualConversionConstraint(
   auto constraintKind = ConstraintKind::Conversion;
   switch (purpose) {
   case CTP_ReturnStmt:
+  case CTP_BecomeStmt:
   case CTP_Initialization: {
     if (conversionType->is<OpaqueTypeArchetypeType>())
       constraintKind = ConstraintKind::Equal;
