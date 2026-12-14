@@ -914,6 +914,8 @@ GenericArgumentsMismatchFailure::getDiagnosticFor(
     return diag::cannot_convert_condition_value;
   case CTP_WrappedProperty:
     return diag::wrapped_value_mismatch;
+  case CTP_BecomeStmt:
+    return diag::become_result_conversion;
 
   case CTP_CaseStmt:
   case CTP_ThrowStmt:
@@ -3085,6 +3087,7 @@ getContextualNilDiagnostic(ContextualTypePurpose CTP) {
   case CTP_CaseStmt:
   case CTP_ThrowStmt:
   case CTP_DiscardStmt:
+  case CTP_BecomeStmt:
   case CTP_ForEachSequence:
   case CTP_YieldByReference:
   case CTP_WrappedProperty:
@@ -3967,6 +3970,9 @@ ContextualFailure::getDiagnosticFor(ContextualTypePurpose context,
 
   case CTP_CaseStmt:
     return diag::cannot_match_value_with_pattern;
+
+  case CTP_BecomeStmt:
+    return diag::become_result_conversion;
 
   case CTP_ThrowStmt:
   case CTP_ForEachSequence:

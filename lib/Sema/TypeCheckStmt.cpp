@@ -1552,7 +1552,7 @@ public:
     auto *E = BS->getResult();
     Type ResultTy = TheFunc->getBodyResultType();
     if (ResultTy) {
-      TypeChecker::typeCheckExpression(E, DC, {ResultTy, CTP_ReturnStmt});
+      TypeChecker::typeCheckExpression(E, DC, {ResultTy, CTP_BecomeStmt});
     } else {
       TypeChecker::typeCheckExpression(E, DC);
     }

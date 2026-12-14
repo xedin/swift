@@ -9653,6 +9653,7 @@ ExprWalker::rewriteTarget(SyntacticElementTarget target) {
     case CTP_Unused:
     case CTP_CaseStmt:
     case CTP_ReturnStmt:
+    case CTP_BecomeStmt:
     case CTP_ExprPattern:
     case CTP_ForEachSequence:
     case CTP_YieldByValue:

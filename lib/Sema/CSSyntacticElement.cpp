@@ -1161,17 +1161,30 @@ private:
     // Still generate constraints for the tail-called expression against the
     // enclosing result type so that multi-statement closures infer parameter
     // and result types and support code completion inside 'become'.
-    auto *resultExpr = becomeStmt->getResult();
-    auto contextualResultInfo = getContextualResultInfoFor(/*hasResult=*/true);
-    SyntacticElementTarget target(resultExpr, context.getAsDeclContext(),
-                                  contextualResultInfo);
+
+    ContextualTypeInfo contextInfo(Type(), CTP_Unused);
+
+    if (funcRef) {
+      Type contextualType;
+      if (auto *closure =
+              getAsExpr<ClosureExpr>(funcRef->getAbstractClosureExpr())) {
+        contextualType = cs.getClosureType(closure)->getResult();
+      } else {
+        contextualType = funcRef->getBodyResultType();
+      }
+
+      contextInfo = {contextualType, CTP_BecomeStmt};
+    }
+
+    SyntacticElementTarget target(becomeStmt->getResult(),
+                                  context.getAsDeclContext(), contextInfo);
 
     if (cs.generateConstraints(target)) {
       hadError = true;
       return;
     }
 
-    cs.setContextualInfo(target.getAsExpr(), contextualResultInfo);
+    cs.setContextualInfo(target.getAsExpr(), contextInfo);
     cs.setTargetFor(becomeStmt->getResult(), target);
   }
 

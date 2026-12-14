@@ -14,7 +14,7 @@ func inDefer(_ n: Int) -> Int {
 
 // The tail-call expression is type-checked against the function result type.
 func mismatch() -> String {
-  become callee(0) // expected-error {{cannot convert return expression of type 'Int' to return type 'String'}}
+  become callee(0) // expected-error {{'become' call returns 'Int', which would have to be converted to 'String' after the call}}
 }
 
 // The operand must be the call itself, with nothing applied to its result.
@@ -26,6 +26,52 @@ func memberOfResult() -> Int {
 
 func optionalResult() -> Int? {
   become callee(0) // expected-error {{'become' call returns 'Int', which would have to be converted to 'Int?' after the call}}
+}
+
+func optionalCallee(_ n: Int) -> Int? { n }
+func unwrappedResult() -> Int {
+  become optionalCallee(0) // expected-error {{'become' call returns 'Int?', which would have to be converted to 'Int' after the call}}
+}
+
+func neverCallee() -> Never { fatalError() }
+func neverResult() -> Int {
+  become neverCallee() // expected-error {{'become' call returns 'Never', which would have to be converted to 'Int' after the call}}
+}
+
+// `become` is type-checked just like `return` in presence of overloads.
+@available(*, deprecated)
+func overloaded(_: Int) -> Int { 0 }
+func overloaded(_: Double) -> Any { 0 }
+func overloadWithoutConversion() -> Any {
+  become overloaded(1) // expected-warning {{'overloaded' is deprecated}}
+  // expected-error@-1 {{'become' call returns 'Int', which would have to be converted to 'Any' after the call}}
+}
+func overloadWithConversion() -> Any {
+  return overloaded(1) // expected-warning {{'overloaded' is deprecated}}
+}
+
+func implicitlyUnwrapped() -> Int! { 0 }
+func implicitlyUnwrappedResult() -> Int {
+  // FIXME: Should say that the result would have to be unwrapped after the call.
+  become implicitlyUnwrapped() // expected-error {{'become' requires a function or method call}}
+}
+func implicitlyUnwrappedAsOptional() -> Int? {
+  become implicitlyUnwrapped()
+}
+
+protocol P {}
+struct S: P {}
+func identity<T: P>(_ x: T) -> T { x }
+func openedExistential(_ x: any P) -> any P {
+  // FIXME: Should say that the result would have to be erased after the call.
+  become identity(x) // expected-error {{'become' requires a function or method call}}
+}
+
+// Unlike a 'return', a 'become' doesn't infer the underlying type of an
+// opaque result type: only a call returning that same opaque type matches.
+func opaqueCountdown(_ n: Int) -> some P {
+  if n == 0 { return S() }
+  become opaqueCountdown(n - 1)
 }
 
 enum E: Error { case x }
@@ -104,6 +150,52 @@ func inMultiStmtClosure() -> Int {
   return f() + g() + h()
 }
 
+// Unlike an implied closure result, the call's result isn't converted to 'Void'.
+func takesVoid(_: () -> Void) {}
+func inClosureWithResultConversion() {
+  let _: () -> Void = {
+    become callee(1)
+    // expected-error@-1 {{'become' is not supported in a closure}}
+    // expected-error@-2 {{'become' call returns 'Int', which would have to be converted to 'Void' after the call}}
+  }
+  takesVoid {
+    become callee(1)
+    // expected-error@-1 {{'become' is not supported in a closure}}
+    // expected-error@-2 {{'become' call returns 'Int', which would have to be converted to 'Void' after the call}}
+  }
+  let _: () -> Void = {
+    let x = 1
+    become callee(x)
+    // expected-error@-1 {{'become' is not supported in a closure}}
+    // expected-error@-2 {{'become' call returns 'Int', which would have to be converted to 'Void' after the call}}
+  }
+  let _: () -> Int? = {
+    become callee(1)
+    // expected-error@-1 {{'become' is not supported in a closure}}
+  }
+  let _: () -> Void = {
+    become voidOrInt() // expected-error {{'become' is not supported in a closure}}
+  }
+}
+
+// A 'become' determines the closure's result type like a 'return' does.
+func becomeInfersClosureResult() {
+  let f = { (b: Bool) in
+    if b {
+      become optionalCallee(1) // expected-error {{'become' is not supported in a closure}}
+    }
+    return 2 as Int
+  }
+  let _: (Bool) -> Int? = f
+  let g = { (b: Bool) in
+    if b { return 1 as Int }
+    become optionalCallee(2)
+    // expected-error@-1 {{'become' is not supported in a closure}}
+    // expected-error@-2 {{'become' call returns 'Int?', which would have to be converted to 'Int' after the call}}
+  }
+  _ = g
+}
+
 func inIfSwitchExpr(_ cond: Bool) -> Int {
   let a = if cond {
     become callee(1) // expected-error {{cannot use 'become' to transfer control out of 'if' expression}}
@@ -144,6 +236,15 @@ func notAFunction(_ n: Int) -> Int {
 }
 
 func voidFunction(_ n: Int) {
-  become callee(n) // expected-error {{unexpected non-void return value in void function}}
-  // expected-note@-1 {{did you mean to add a return type?}}
+  become callee(n) // expected-error {{'become' call returns 'Int', which would have to be converted to '()' after the call}}
 }
+
+func voidOrInt() -> Int { 0 }
+func voidOrInt() {}
+func voidFunctionPicksVoidOverload() {
+  become voidOrInt()
+}
+
+let _ = if true { become callee(1) } else { 2 }
+// expected-error@-1 {{'become' may only be used in a function or method body}}
+// expected-error@-2 {{cannot use 'become' to transfer control out of 'if' expression}}
