@@ -52,8 +52,7 @@ func overloadWithConversion() -> Any {
 
 func implicitlyUnwrapped() -> Int! { 0 }
 func implicitlyUnwrappedResult() -> Int {
-  // FIXME: Should say that the result would have to be unwrapped after the call.
-  become implicitlyUnwrapped() // expected-error {{'become' requires a function or method call}}
+  become implicitlyUnwrapped() // expected-error {{'become' call returns 'Int?', which would have to be converted to 'Int' after the call}}
 }
 func implicitlyUnwrappedAsOptional() -> Int? {
   become implicitlyUnwrapped()

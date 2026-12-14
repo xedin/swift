@@ -30,6 +30,7 @@
 #include "swift/AST/ConformanceLookup.h"
 #include "swift/AST/DiagnosticSuppression.h"
 #include "swift/AST/DiagnosticsSema.h"
+#include "swift/AST/Expr.h"
 #include "swift/AST/Identifier.h"
 #include "swift/AST/Initializer.h"
 #include "swift/AST/NameLookup.h"
@@ -3221,6 +3222,7 @@ void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
     return;
   if (BS->getCall())
     return;
+
   if (auto *ice = dyn_cast<ImplicitConversionExpr>(inner)) {
     Expr *sub = ice->getSubExpr()->getSemanticsProvidingExpr();
     if (isa<ApplyExpr>(sub)) {
@@ -3229,6 +3231,14 @@ void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
       return;
     }
   }
+
+  if (auto *FVE = dyn_cast<ForceValueExpr>(inner)) {
+    Expr *sub = FVE->getSubExpr()->getSemanticsProvidingExpr();
+    Diags.diagnose(BS->getBecomeLoc(), diag::become_result_conversion,
+                   sub->getType(), E->getType());
+    return;
+  }
+
   Diags.diagnose(BS->getBecomeLoc(), diag::become_requires_call);
 }
 
