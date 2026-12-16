@@ -1147,15 +1147,15 @@ private:
   }
 
   void visitBecomeStmt(BecomeStmt *becomeStmt) {
-    auto funcRef = AnyFunctionRef::fromDeclContext(context.getAsDeclContext());
-    if (!funcRef || TypeChecker::getBecomeUnsupportedContext(*funcRef)) {
+    auto *DC = context.getAsDeclContext();
+    if (TypeChecker::getBecomeUnsupportedContext(DC)) {
       if (!cs.shouldAttemptFixes()) {
         hadError = true;
         return;
       }
 
-      (void)cs.recordFix(IgnoreBecomeInClosure::create(
-          cs, cs.getConstraintLocator(becomeStmt)));
+      (void)cs.recordFix(IgnoreUnsupportedBecome::create(
+          cs, DC, cs.getConstraintLocator(becomeStmt)));
     }
 
     // Still generate constraints for the tail-called expression against the
@@ -1164,7 +1164,7 @@ private:
 
     ContextualTypeInfo contextInfo(Type(), CTP_Unused);
 
-    if (funcRef) {
+    if (auto funcRef = AnyFunctionRef::fromDeclContext(DC)) {
       Type contextualType;
       if (auto *closure =
               getAsExpr<ClosureExpr>(funcRef->getAbstractClosureExpr())) {

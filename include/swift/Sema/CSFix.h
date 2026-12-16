@@ -482,8 +482,8 @@ enum class FixKind : uint8_t {
   /// Ignore an out-of-place \c then statement.
   IgnoreOutOfPlaceThenStmt,
 
-  /// Ignore a 'become' statement in a closure, where it is not supported.
-  IgnoreBecomeInClosure,
+  /// Ignore a 'become' statement where it is not supported.
+  IgnoreUnsupportedBecomeStmt,
 
   /// Ignore an argument to \c withoutActuallyDeiniting that isn't an
   /// exactly-once function.
@@ -3992,9 +3992,13 @@ public:
   }
 };
 
-class IgnoreBecomeInClosure final : public ConstraintFix {
-  IgnoreBecomeInClosure(ConstraintSystem &cs, ConstraintLocator *locator)
-      : ConstraintFix(cs, FixKind::IgnoreBecomeInClosure, locator) {}
+class IgnoreUnsupportedBecome final : public ConstraintFix {
+  DeclContext *DC;
+
+  IgnoreUnsupportedBecome(ConstraintSystem &cs, DeclContext *dc,
+                          ConstraintLocator *locator)
+      : ConstraintFix(cs, FixKind::IgnoreUnsupportedBecomeStmt, locator),
+        DC(dc) {}
 
 public:
   std::string getName() const override {
@@ -4007,11 +4011,11 @@ public:
     return diagnose(*commonFixes.front().first);
   }
 
-  static IgnoreBecomeInClosure *create(ConstraintSystem &cs,
-                                       ConstraintLocator *locator);
+  static IgnoreUnsupportedBecome *create(ConstraintSystem &cs, DeclContext *dc,
+                                         ConstraintLocator *locator);
 
   static bool classof(const ConstraintFix *fix) {
-    return fix->getKind() == FixKind::IgnoreBecomeInClosure;
+    return fix->getKind() == FixKind::IgnoreUnsupportedBecomeStmt;
   }
 };
 

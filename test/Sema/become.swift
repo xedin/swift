@@ -244,5 +244,5 @@ func voidFunctionPicksVoidOverload() {
 }
 
 let _ = if true { become callee(1) } else { 2 }
-// expected-error@-1 {{'become' may only be used in a function or method body}}
+// expected-error@-1 {{'become' is not supported outside of function or method body}}
 // expected-error@-2 {{cannot use 'become' to transfer control out of 'if' expression}}
