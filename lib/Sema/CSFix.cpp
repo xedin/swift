@@ -2987,16 +2987,16 @@ IgnoreOutOfPlaceThenStmt::create(ConstraintSystem &cs,
   return new (cs.getAllocator()) IgnoreOutOfPlaceThenStmt(cs, locator);
 }
 
-bool IgnoreBecomeInClosure::diagnose(const Solution &solution,
-                                     bool asNote) const {
-  BecomeInClosureFailure failure(solution, getLocator());
+bool IgnoreUnsupportedBecome::diagnose(const Solution &solution,
+                                       bool asNote) const {
+  UnsupportedBecomeFailure failure(solution, DC, getLocator());
   return failure.diagnose(asNote);
 }
 
-IgnoreBecomeInClosure *
-IgnoreBecomeInClosure::create(ConstraintSystem &cs,
-                              ConstraintLocator *locator) {
-  return new (cs.getAllocator()) IgnoreBecomeInClosure(cs, locator);
+IgnoreUnsupportedBecome *
+IgnoreUnsupportedBecome::create(ConstraintSystem &cs, DeclContext *dc,
+                                ConstraintLocator *locator) {
+  return new (cs.getAllocator()) IgnoreUnsupportedBecome(cs, dc, locator);
 }
 
 bool AllowNonExactlyOnceDeinitArgument::diagnose(const Solution &solution,

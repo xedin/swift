@@ -1536,13 +1536,7 @@ public:
       return BS;
     }
 
-    auto TheFunc = AnyFunctionRef::fromDeclContext(DC);
-    if (!TheFunc) {
-      Diags.diagnose(BS->getBecomeLoc(), diag::become_outside_of_function);
-      return BS;
-    }
-
-    if (auto context = TypeChecker::getBecomeUnsupportedContext(*TheFunc)) {
+    if (auto context = TypeChecker::getBecomeUnsupportedContext(DC)) {
       Diags.diagnose(BS->getBecomeLoc(), diag::become_unsupported_context,
                      unsigned(*context));
       return BS;
@@ -1551,6 +1545,8 @@ public:
     // Type-check the tail-call expression against the function's result type,
     // exactly as we would a returned expression.
     auto *E = BS->getResult();
+    auto TheFunc = AnyFunctionRef::fromDeclContext(DC);
+    ASSERT(TheFunc);
     Type ResultTy = TheFunc->getBodyResultType();
     if (ResultTy) {
       TypeChecker::typeCheckExpression(E, DC, {ResultTy, CTP_BecomeStmt});
@@ -3193,10 +3189,14 @@ TypeCheckFunctionBodyRequest::evaluate(Evaluator &eval,
 }
 
 std::optional<TypeChecker::BecomeUnsupportedContext>
-TypeChecker::getBecomeUnsupportedContext(AnyFunctionRef fn) {
-  if (fn.isAsync())
+TypeChecker::getBecomeUnsupportedContext(DeclContext *DC) {
+  auto fn = AnyFunctionRef::fromDeclContext(DC);
+  if (!fn)
+    return BecomeUnsupportedContext::NonFunction;
+
+  if (fn->isAsync())
     return BecomeUnsupportedContext::Async;
-  auto *AFD = fn.getAbstractFunctionDecl();
+  auto *AFD = fn->getAbstractFunctionDecl();
   if (!AFD)
     return BecomeUnsupportedContext::Closure;
   // A '@_transparent' function is always inlined, which would copy the tail

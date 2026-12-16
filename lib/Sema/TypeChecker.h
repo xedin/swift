@@ -501,10 +501,11 @@ enum class BecomeUnsupportedContext : unsigned {
   Deinitializer,
   Accessor,
   Closure,
+  NonFunction,
 };
 
 std::optional<BecomeUnsupportedContext>
-getBecomeUnsupportedContext(AnyFunctionRef fn);
+getBecomeUnsupportedContext(DeclContext *DC);
 
 void diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS);
 

@@ -3431,11 +3431,14 @@ public:
   bool diagnoseAsError() override;
 };
 
-/// Diagnose a 'become' statement in a closure, where it is not supported.
-class BecomeInClosureFailure final : public FailureDiagnostic {
+/// Diagnose a 'become' statement where it is not supported.
+class UnsupportedBecomeFailure final : public FailureDiagnostic {
+  DeclContext *DC;
+
 public:
-  BecomeInClosureFailure(const Solution &solution, ConstraintLocator *locator)
-      : FailureDiagnostic(solution, locator) {}
+  UnsupportedBecomeFailure(const Solution &solution, DeclContext *dc,
+                           ConstraintLocator *locator)
+      : FailureDiagnostic(solution, locator), DC(dc) {}
 
   bool diagnoseAsError() override;
 };

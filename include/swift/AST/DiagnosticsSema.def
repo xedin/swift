@@ -1503,12 +1503,11 @@ ERROR(out_of_place_then_stmt,none,
       "'then' may only appear as the last statement in an 'if', 'switch', or "
       "'do' expression", ())
 
-GROUPED_ERROR(become_outside_of_function,GuaranteedTailCall,none,
-      "'become' may only be used in a function or method body", ())
-GROUPED_ERROR(become_unsupported_context,GuaranteedTailCall,none,
-      "'become' is not supported in %select{an 'async' function|"
-      "a '@_transparent' function|an initializer|a deinitializer|"
-      "an accessor|a closure}0", (unsigned))
+GROUPED_ERROR(become_unsupported_context, GuaranteedTailCall, none,
+      "'become' is not supported %select{in an 'async' function|"
+      "in a '@_transparent' function|in an initializer|in a deinitializer|"
+      "in an accessor|in a closure|outside of function or method body}0",
+    (unsigned))
 GROUPED_ERROR(become_requires_call, GuaranteedTailCall, none,
       "'become' requires a function or method call", ())
 GROUPED_ERROR(become_no_existential_open_or_erasure,GuaranteedTailCall,none,
