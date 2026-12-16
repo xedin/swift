@@ -3239,6 +3239,12 @@ void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
     return;
   }
 
+  if (isa<OpenExistentialExpr>(inner)) {
+    Diags.diagnose(BS->getBecomeLoc(),
+                   diag::become_no_existential_open_or_erasure);
+    return;
+  }
+
   Diags.diagnose(BS->getBecomeLoc(), diag::become_requires_call);
 }
 

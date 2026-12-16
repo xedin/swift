@@ -62,8 +62,7 @@ protocol P {}
 struct S: P {}
 func identity<T: P>(_ x: T) -> T { x }
 func openedExistential(_ x: any P) -> any P {
-  // FIXME: Should say that the result would have to be erased after the call.
-  become identity(x) // expected-error {{'become' requires a function or method call}}
+  become identity(x) // expected-error {{'become' does not support opening or erasure of existential values}}
 }
 
 // Unlike a 'return', a 'become' doesn't infer the underlying type of an
