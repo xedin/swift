@@ -7,7 +7,7 @@ func callee(_ n: Int) -> Int { return n }
 // 'become' cannot appear in a 'defer'.
 func inDefer(_ n: Int) -> Int {
   defer {
-    become callee(n) // expected-error {{'become' cannot transfer control out of a defer statement}}
+    become callee(n) // expected-error {{'become' is not supported in a 'defer' statement}}
   }
   return 0
 }

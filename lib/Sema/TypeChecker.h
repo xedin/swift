@@ -492,21 +492,6 @@ ConcreteDeclRef getReferencedDeclForHasSymbolCondition(Expr *E);
 void typeCheckASTNode(ASTNode &node, DeclContext *DC,
                       BraceStmtChecking braceChecking = BraceStmtChecking::All);
 
-/// The kinds of function body in which 'become' is not supported, in the
-/// order of diag::become_unsupported_context.
-enum class BecomeUnsupportedContext : unsigned {
-  Async,
-  Transparent,
-  Initializer,
-  Deinitializer,
-  Accessor,
-  Closure,
-  NonFunction,
-};
-
-std::optional<BecomeUnsupportedContext>
-getBecomeUnsupportedContext(DeclContext *DC);
-
 void diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS);
 
 /// Try to apply the result builder transform of the given builder type

@@ -1506,7 +1506,8 @@ ERROR(out_of_place_then_stmt,none,
 GROUPED_ERROR(become_unsupported_context, GuaranteedTailCall, none,
       "'become' is not supported %select{in an 'async' function|"
       "in a '@_transparent' function|in an initializer|in a deinitializer|"
-      "in an accessor|in a closure|outside of function or method body}0",
+      "in an accessor|in a closure|outside of function or method body|"
+      "in a 'defer' statement}0",
     (unsigned))
 GROUPED_ERROR(become_requires_call, GuaranteedTailCall, none,
       "'become' requires a function or method call", ())

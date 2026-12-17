@@ -10220,7 +10220,7 @@ bool OutOfPlaceThenStmtFailure::diagnoseAsError() {
 }
 
 bool UnsupportedBecomeFailure::diagnoseAsError() {
-  auto unsupported = TypeChecker::getBecomeUnsupportedContext(DC);
+  auto unsupported = BecomeStmt::getUnsupportedContext(DC);
   ASSERT(unsupported);
   emitDiagnostic(diag::become_unsupported_context, unsigned(*unsupported));
   return true;
