@@ -12,6 +12,25 @@ func inDefer(_ n: Int) -> Int {
   return 0
 }
 
+func inIfExprInDefer() -> Int {
+  defer {
+    let _ = if true { become callee(1) } else { 2 }
+    // expected-error@-1 {{cannot use 'become' to transfer control out of 'if' expression}}
+    // expected-error@-2 {{'become' is not supported in a 'defer' statement}}
+  }
+  return 0
+}
+
+// The innermost function decides, so a closure in a 'defer' is diagnosed as a
+// closure.
+func inClosureInDefer() -> Int {
+  defer {
+    let f: () -> Int = { become callee(1) } // expected-error {{'become' is not supported in a closure}}
+    _ = f
+  }
+  return 0
+}
+
 // The tail-call expression is type-checked against the function result type.
 func mismatch() -> String {
   become callee(0) // expected-error {{'become' call returns 'Int', which would have to be converted to 'String' after the call}}
@@ -103,10 +122,19 @@ struct HasAccessors {
     n = x
     become callee(x) // expected-error {{'become' is not supported in an initializer}}
   }
+  init(y: Int) {
+    n = y
+    let _ = if true { become callee(y) } else { 2 }
+    // expected-error@-1 {{cannot use 'become' to transfer control out of 'if' expression}}
+    // expected-error@-2 {{'become' is not supported in an initializer}}
+  }
 }
 
 final class HasDeinit {
   deinit {
+    let _ = if true { become callee(1) } else { 2 }
+    // expected-error@-1 {{cannot use 'become' to transfer control out of 'if' expression}}
+    // expected-error@-2 {{'become' is not supported in a deinitializer}}
     become voidCallee() // expected-error {{'become' is not supported in a deinitializer}}
   }
 }

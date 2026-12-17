@@ -1148,6 +1148,7 @@ private:
 
   void visitBecomeStmt(BecomeStmt *becomeStmt) {
     auto *DC = context.getAsDeclContext();
+
     if (BecomeStmt::getUnsupportedContext(DC)) {
       if (!cs.shouldAttemptFixes()) {
         hadError = true;
@@ -1158,21 +1159,11 @@ private:
           cs, DC, cs.getConstraintLocator(becomeStmt)));
     }
 
-    // Still generate constraints for the tail-called expression against the
-    // enclosing result type so that multi-statement closures infer parameter
-    // and result types and support code completion inside 'become'.
-
     ContextualTypeInfo contextInfo(Type(), CTP_Unused);
-
-    if (auto funcRef = AnyFunctionRef::fromDeclContext(DC)) {
-      Type contextualType;
-      if (auto *closure =
-              getAsExpr<ClosureExpr>(funcRef->getAbstractClosureExpr())) {
-        contextualType = cs.getClosureType(closure)->getResult();
-      } else {
-        contextualType = funcRef->getBodyResultType();
-      }
-
+    // Only closures can provide a contextual type here, even if they are
+    // unsupported.
+    if (auto closure = context.getAsClosureExpr()) {
+      auto contextualType = cs.getClosureType(closure.get())->getResult();
       contextInfo = {contextualType, CTP_BecomeStmt};
     }
 
