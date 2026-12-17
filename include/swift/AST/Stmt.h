@@ -428,6 +428,23 @@ public:
   /// method call.
   ApplyExpr *getCall() const;
 
+  /// The contexts in which 'become' is not supported, in the order of
+  /// \c diag::become_unsupported_context.
+  enum class UnsupportedContext : unsigned {
+    Async,
+    Transparent,
+    Initializer,
+    Deinitializer,
+    Accessor,
+    Closure,
+    NonFunction,
+    Defer,
+  };
+
+  /// Why a 'become' cannot be used in \p dc, or \c std::nullopt if it can.
+  static std::optional<UnsupportedContext>
+  getUnsupportedContext(DeclContext *dc);
+
   static bool classof(const Stmt *S) {
     return S->getKind() == StmtKind::Become;
   }

@@ -17,6 +17,7 @@
 #include "swift/AST/Stmt.h"
 #include "swift/AST/ASTContext.h"
 #include "swift/AST/ASTWalker.h"
+#include "swift/AST/AnyFunctionRef.h"
 #include "swift/AST/AvailabilitySpec.h"
 #include "swift/AST/Decl.h"
 #include "swift/AST/Expr.h"
@@ -398,6 +399,33 @@ ApplyExpr *BecomeStmt::getCall() const {
     return nullptr;
 
   return call;
+}
+
+std::optional<BecomeStmt::UnsupportedContext>
+BecomeStmt::getUnsupportedContext(DeclContext *dc) {
+  auto fn = AnyFunctionRef::fromDeclContext(dc);
+  if (!fn)
+    return UnsupportedContext::NonFunction;
+
+  auto *AFD = fn->getAbstractFunctionDecl();
+  // 'become' transfers control like 'return', so it isn't valid in a defer.
+  if (auto *FD = dyn_cast_or_null<FuncDecl>(AFD); FD && FD->isDeferBody())
+    return UnsupportedContext::Defer;
+  if (fn->isAsync())
+    return UnsupportedContext::Async;
+  if (!AFD)
+    return UnsupportedContext::Closure;
+  // A '@_transparent' function is always inlined, which would copy the tail
+  // call out of tail position.
+  if (AFD->getAttrs().hasAttribute<TransparentAttr>())
+    return UnsupportedContext::Transparent;
+  if (isa<ConstructorDecl>(AFD))
+    return UnsupportedContext::Initializer;
+  if (isa<DestructorDecl>(AFD))
+    return UnsupportedContext::Deinitializer;
+  if (isa<AccessorDecl>(AFD))
+    return UnsupportedContext::Accessor;
+  return std::nullopt;
 }
 
 SourceLoc ThrowStmt::getEndLoc() const { return SubExpr->getEndLoc(); }

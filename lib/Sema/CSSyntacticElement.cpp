@@ -1148,7 +1148,7 @@ private:
 
   void visitBecomeStmt(BecomeStmt *becomeStmt) {
     auto *DC = context.getAsDeclContext();
-    if (TypeChecker::getBecomeUnsupportedContext(DC)) {
+    if (BecomeStmt::getUnsupportedContext(DC)) {
       if (!cs.shouldAttemptFixes()) {
         hadError = true;
         return;

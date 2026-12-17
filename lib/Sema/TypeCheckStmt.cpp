@@ -1530,13 +1530,7 @@ public:
   Stmt *visitBecomeStmt(BecomeStmt *BS) {
     auto &Diags = getASTContext().Diags;
 
-    // 'become' transfers control like 'return', so it isn't valid in a defer.
-    if (isInDefer()) {
-      Diags.diagnose(BS->getBecomeLoc(), diag::jump_out_of_defer, "become");
-      return BS;
-    }
-
-    if (auto context = TypeChecker::getBecomeUnsupportedContext(DC)) {
+    if (auto context = BecomeStmt::getUnsupportedContext(DC)) {
       Diags.diagnose(BS->getBecomeLoc(), diag::become_unsupported_context,
                      unsigned(*context));
       return BS;
@@ -3186,30 +3180,6 @@ TypeCheckFunctionBodyRequest::evaluate(Evaluator &eval,
   }
 
   return hadError ? errorBody() : body;
-}
-
-std::optional<TypeChecker::BecomeUnsupportedContext>
-TypeChecker::getBecomeUnsupportedContext(DeclContext *DC) {
-  auto fn = AnyFunctionRef::fromDeclContext(DC);
-  if (!fn)
-    return BecomeUnsupportedContext::NonFunction;
-
-  if (fn->isAsync())
-    return BecomeUnsupportedContext::Async;
-  auto *AFD = fn->getAbstractFunctionDecl();
-  if (!AFD)
-    return BecomeUnsupportedContext::Closure;
-  // A '@_transparent' function is always inlined, which would copy the tail
-  // call out of tail position.
-  if (AFD->getAttrs().hasAttribute<TransparentAttr>())
-    return BecomeUnsupportedContext::Transparent;
-  if (isa<ConstructorDecl>(AFD))
-    return BecomeUnsupportedContext::Initializer;
-  if (isa<DestructorDecl>(AFD))
-    return BecomeUnsupportedContext::Deinitializer;
-  if (isa<AccessorDecl>(AFD))
-    return BecomeUnsupportedContext::Accessor;
-  return std::nullopt;
 }
 
 void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
