@@ -1507,8 +1507,8 @@ GROUPED_ERROR(become_code_after_call,GuaranteedTailCall,none,
       "'become' cannot guarantee a tail call because code must run after the "
       "call returns", ())
 NOTE(become_code_after_call_hint,none,
-      "a 'defer' block or the end of a dynamically enforced access cannot run "
-      "after a tail call", ())
+      "the access to an 'inout' global variable, class property, computed "
+      "property, or subscript ends after the call returns", ())
 GROUPED_ERROR(become_borrows_caller_value,GuaranteedTailCall,none,
       "'become' cannot guarantee a tail call because the call borrows a value "
       "that the caller owns", ())

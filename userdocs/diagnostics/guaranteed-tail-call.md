@@ -28,12 +28,13 @@ func sum(_ total: inout Int, _ n: Int) -> Int {
 }
 ```
 
-Neither can a call after which code must still run, such as a `defer` block, or the end of an access that is checked dynamically for exclusivity, as for a global variable or class property passed `inout`:
+Neither can a call after which code must still run. Passing a global variable, class property, computed property, or subscript `inout` makes such a call: the access ends only after the call returns, when exclusive access is checked or the setter is called:
 
 ```swift
-func process(_ input: Input) -> Int {
-  defer { log("done") }
-  become step(input) // error: 'become' cannot guarantee a tail call because code must run after the call returns
+var counter = 0
+
+func process(_ n: inout Int) -> Int {
+  become step(&counter) // error: 'become' cannot guarantee a tail call because code must run after the call returns
 }
 ```
 
@@ -57,4 +58,13 @@ In Embedded Swift, where every generic function is specialized, `become` cannot 
 
 ## Where `become` may appear
 
-`become` may appear in the body of a function or method. It is not supported in an `async` function, an initializer, a deinitializer, an accessor, a closure, or a `@_transparent` function, and not in a `defer` block. Its operand must be a call whose result is the function's result as is: a member of the result, a conversion of it, `try!` and `try?` are not allowed.
+`become` may appear in the body of a function or method. It is not supported in an `async` function, an initializer, a deinitializer, an accessor, a closure, or a `@_transparent` function, and not in a `defer` block. Nor is it supported in the scope of a `defer` statement, whose deferred code would run after the call:
+
+```swift
+func process(_ input: Input) -> Int {
+  defer { log("done") }
+  become step(input) // error: 'become' is not supported in the scope of a 'defer' statement
+}
+```
+
+Its operand must be a call whose result is the function's result as is: a member of the result, a conversion of it, `try!` and `try?` are not allowed.
