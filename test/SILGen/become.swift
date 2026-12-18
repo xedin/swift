@@ -14,3 +14,24 @@ func pong(_ n: Int) -> Int { return n }
 func ping(_ n: Int) -> Int {
   become pong(n)
 }
+
+// A callee that throws 'Never' is called without an error result, which is
+// what lets Sema accept it.
+func neverThrows(_ n: Int) throws(Never) -> Int { return n }
+
+// CHECK-LABEL: sil hidden [ossa] @$s6become16callsNeverThrowsyS2iF
+// CHECK: [[R:%.*]] = apply [musttail] {{.*}} : $@convention(thin) (Int) -> Int
+// CHECK-NEXT: end_formal_scope
+// CHECK-NEXT: return [[R]]
+func callsNeverThrows(_ n: Int) -> Int {
+  become neverThrows(n)
+}
+
+let neverThrowingTable: [@convention(thin) (Int) throws(Never) -> Int] = []
+
+// CHECK-LABEL: sil hidden [ossa] @$s6become23callsNeverThrowingValueyS2iF
+// CHECK: [[R:%.*]] = apply [musttail] {{.*}} : $@convention(thin) (Int) -> Int
+// CHECK: return [[R]]
+func callsNeverThrowingValue(_ n: Int) -> Int {
+  become neverThrowingTable[0](n)
+}

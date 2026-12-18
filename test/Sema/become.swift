@@ -1,6 +1,8 @@
-// RUN: %target-typecheck-verify-swift -enable-experimental-feature BecomeStatements
+// RUN: %target-typecheck-verify-swift -enable-experimental-feature BecomeStatements -enable-builtin-module
 
 // REQUIRES: swift_feature_BecomeStatements
+
+import Builtin
 
 func callee(_ n: Int) -> Int { return n }
 
@@ -167,6 +169,50 @@ func forceTry() -> Int {
 }
 func optionalTry() -> Int? {
   become try? throwing() // expected-error {{'become' requires a function or method call}}
+}
+
+// Until the code generator can tail-call a function that propagates an error,
+// a 'become' of a function whose type throws is diagnosed, even when this call
+// cannot throw.
+func throwingTail() throws -> Int {
+  become try throwing() // expected-error {{'become' of a throwing function is not supported yet}}
+}
+
+func typedThrowing(_ n: Int) throws(E) -> Int { throw .x }
+func typedThrowingTail(_ n: Int) throws(E) -> Int {
+  become try typedThrowing(n) // expected-error {{'become' of a throwing function is not supported yet}}
+}
+
+func rethrowing(_ n: Int, _ f: (Int) throws -> Int) rethrows -> Int { try f(n) }
+func rethrowingTail(_ n: Int, _ f: (Int) -> Int) -> Int {
+  become rethrowing(n, f) // expected-error {{'become' of a throwing function is not supported yet}}
+}
+
+// A function that throws 'Never' does not throw.
+func throwsNever(_ n: Int) throws(Never) -> Int { n }
+func throwsNeverTail(_ n: Int) -> Int {
+  become throwsNever(n)
+}
+
+// A generic callee is called with an error result even when its thrown error
+// is 'Never' at this call.
+func throwsGeneric<E: Error>(_ n: Int, _: E.Type) throws(E) -> Int { n }
+func throwsGenericNeverTail(_ n: Int) -> Int {
+  become throwsGeneric(n, Never.self) // expected-error {{'become' of a throwing function is not supported yet}}
+}
+
+// An enum case is constructed, not called.
+enum Choice { case one(Int) }
+func enumCase(_ n: Int) -> Choice {
+  become Choice.one(n) // expected-error {{'become' requires a function or method call}}
+}
+func implicitEnumCase(_ n: Int) -> Int? {
+  become .some(n) // expected-error {{'become' requires a function or method call}}
+}
+
+// A builtin is emitted as an instruction, not called.
+func builtin(_ a: Builtin.Int64, _ b: Builtin.Int64) -> Builtin.Int64 {
+  become Builtin.add_Int64(a, b) // expected-error {{'become' requires a function or method call}}
 }
 
 func asyncCallee() async -> Int { 0 }
