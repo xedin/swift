@@ -31,6 +31,75 @@ func inClosureInDefer() -> Int {
   return 0
 }
 
+// A 'defer' that is active at a 'become' would run after the call.
+func inScopeOfDefer(_ n: Int) -> Int {
+  defer { _ = callee(n) } // expected-note {{this 'defer' would run after the call}}
+  become callee(n) // expected-error {{'become' is not supported in the scope of a 'defer' statement}}
+}
+
+func inScopeOfEnclosingDefer(_ n: Int) -> Int {
+  defer { _ = callee(n) } // expected-note {{this 'defer' would run after the call}}
+  if n > 0 {
+    become callee(n) // expected-error {{'become' is not supported in the scope of a 'defer' statement}}
+  }
+  return 0
+}
+
+func inScopeOfDeferInDo(_ n: Int) -> Int {
+  do {
+    defer { _ = callee(n) } // expected-note {{this 'defer' would run after the call}}
+    become callee(n) // expected-error {{'become' is not supported in the scope of a 'defer' statement}}
+  }
+}
+
+func inScopeOfDeferInLoop(_ n: Int) -> Int {
+  for i in 0..<n {
+    defer { _ = callee(i) } // expected-note {{this 'defer' would run after the call}}
+    if i == n - 1 {
+      become callee(i) // expected-error {{'become' is not supported in the scope of a 'defer' statement}}
+    }
+  }
+  return 0
+}
+
+// A 'defer' whose scope has already ended has run before the 'become'.
+func afterDeferScope(_ n: Int) -> Int {
+  do {
+    defer { _ = callee(n) }
+    _ = callee(n)
+  }
+  become callee(n)
+}
+
+// A 'defer' in another function, here a closure or a local function, belongs
+// to that function.
+func afterDeferInClosure(_ n: Int) -> Int {
+  let f = {
+    defer { _ = callee(n) }
+    return callee(n)
+  }
+  _ = f()
+  become callee(n)
+}
+
+func afterDeferInLocalFunction(_ n: Int) -> Int {
+  func local() -> Int {
+    defer { _ = callee(n) }
+    return callee(n)
+  }
+  _ = local()
+  become callee(n)
+}
+
+// A local function's own 'defer' is active at its own 'become'.
+func inScopeOfDeferInLocalFunction(_ n: Int) -> Int {
+  func local() -> Int {
+    defer { _ = callee(n) } // expected-note {{this 'defer' would run after the call}}
+    become callee(n) // expected-error {{'become' is not supported in the scope of a 'defer' statement}}
+  }
+  return local()
+}
+
 // The tail-call expression is type-checked against the function result type.
 func mismatch() -> String {
   become callee(0) // expected-error {{'become' call returns 'Int', which would have to be converted to 'String' after the call}}

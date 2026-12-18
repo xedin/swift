@@ -9,7 +9,6 @@
 
 final class C { var x = 0 }
 
-func takeInt(_ n: Int) -> Int { n }
 func takeC(_ c: C) -> Int { 0 }
 func takeInoutInt(_ n: inout Int) -> Int { 0 }
 
@@ -35,14 +34,7 @@ func classFieldInout(_ n: inout Int) -> Int {
   let c = C()
   become takeInoutInt(&c.x)
   // expected-error@-1 {{'become' cannot guarantee a tail call because code must run after the call returns}}
-  // expected-note@-2 {{a 'defer' block or the end of a dynamically enforced access cannot run after a tail call}}
-}
-
-func withDefer(_ n: Int) -> Int {
-  defer { _ = takeInt(n) }
-  become takeInt(n)
-  // expected-error@-1 {{'become' cannot guarantee a tail call because code must run after the call returns}}
-  // expected-note@-2 {{a 'defer' block or the end of a dynamically enforced access cannot run after a tail call}}
+  // expected-note@-2 {{the access to an 'inout' global variable, class property, computed property, or subscript ends after the call returns}}
 }
 
 // A global passed 'inout' is checked for exclusivity when the access ends.
@@ -50,7 +42,18 @@ var global = 0
 func dynamicAccess(_ n: inout Int) -> Int {
   become takeInoutInt(&global)
   // expected-error@-1 {{'become' cannot guarantee a tail call because code must run after the call returns}}
-  // expected-note@-2 {{a 'defer' block or the end of a dynamically enforced access cannot run after a tail call}}
+  // expected-note@-2 {{the access to an 'inout' global variable, class property, computed property, or subscript ends after the call returns}}
+}
+
+// A computed property passed 'inout' calls its setter after the call.
+var computed: Int {
+  get { global }
+  set { global = newValue }
+}
+func computedPropertyInout(_ n: inout Int) -> Int {
+  become takeInoutInt(&computed)
+  // expected-error@-1 {{'become' cannot guarantee a tail call because code must run after the call returns}}
+  // expected-note@-2 {{the access to an 'inout' global variable, class property, computed property, or subscript ends after the call returns}}
 }
 
 // Forwarding the caller's own 'inout' parameter needs nothing after the call.

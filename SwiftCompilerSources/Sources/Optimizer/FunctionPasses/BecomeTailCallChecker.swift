@@ -40,7 +40,8 @@ import SILBridging
 /// 3. Diagnoses what remains. A call that borrows a value the caller owns, or
 ///    points into the caller's storage, needs that value or storage to outlive
 ///    the call, which a tail call cannot provide. Any other code after the
-///    call (a `defer` body, a dynamic exclusivity check) cannot run either.
+///    call (a property write-back, a dynamic exclusivity check) cannot run
+///    either. Sema has already rejected a 'become' in the scope of a 'defer'.
 ///
 /// It runs late in the mandatory pipeline, after the move-only and consume
 /// checkers have turned the copies and destroys of a forwarded owned value

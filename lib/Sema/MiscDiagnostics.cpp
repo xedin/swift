@@ -4580,6 +4580,78 @@ public:
   }
 };
 
+/// Checks the uses of 'become' in a function body that depend on their
+/// position in the body rather than on the statement alone: a 'become' reached
+/// while one of the function's 'defer' statements is active is diagnosed.
+///
+/// This walks the finished body rather than tracking 'defer' in StmtChecker
+/// because freestanding macro expansions are type-checked by a separate
+/// StmtChecker, yet their 'defer' statements are active in the enclosing scope.
+class BecomeUsageChecker : public ASTWalker {
+  ASTContext &Ctx;
+  BraceStmt *Body;
+
+  SmallVector<DeferStmt *, 2> ActiveDefers;
+  SmallVector<unsigned, 4> ActiveDefersAtBraceEntry;
+
+public:
+  BecomeUsageChecker(AbstractFunctionDecl *Implementation)
+      : Ctx(Implementation->getASTContext()), Body(Implementation->getBody()) {
+    ASSERT(Body);
+  }
+
+  void check() { Body->walk(*this); }
+
+  MacroWalking getMacroWalkingBehavior() const override {
+    return MacroWalking::Expansion;
+  }
+
+  PreWalkResult<Stmt *> walkToStmtPre(Stmt *S) override {
+    if (isa<BraceStmt>(S)) {
+      ActiveDefersAtBraceEntry.push_back(ActiveDefers.size());
+      return Action::Continue(S);
+    }
+
+    // A 'defer' body is a function of its own.
+    if (auto *DS = dyn_cast<DeferStmt>(S)) {
+      ActiveDefers.push_back(DS);
+      return Action::SkipNode(S);
+    }
+
+    if (auto *BS = dyn_cast<BecomeStmt>(S)) {
+      if (!ActiveDefers.empty()) {
+        Ctx.Diags.diagnose(BS->getBecomeLoc(), diag::become_in_scope_of_defer);
+        Ctx.Diags.diagnose(ActiveDefers.back()->getDeferLoc(),
+                           diag::become_active_defer_here);
+      }
+      return Action::SkipNode(S);
+    }
+
+    return Action::Continue(S);
+  }
+
+  PostWalkResult<Stmt *> walkToStmtPost(Stmt *S) override {
+    if (isa<BraceStmt>(S))
+      ActiveDefers.truncate(ActiveDefersAtBraceEntry.pop_back_val());
+    return Action::Continue(S);
+  }
+
+  // Statements inside expressions (closures, 'if' and 'switch' expressions)
+  // belong to another function or can't contain a valid 'become'. The
+  // exception is a code-item macro at statement position: its expansion is
+  // emitted inline in the enclosing scope.
+  PreWalkResult<Expr *> walkToExprPre(Expr *E) override {
+    auto *expansion = dyn_cast<MacroExpansionExpr>(E);
+    return Action::VisitNodeIf(expansion && expansion->getSubstituteDecl(), E);
+  }
+
+  // Local functions are checked on their own; a code-item macro's expansion
+  // is part of this function's body.
+  PreWalkAction walkToDeclPre(Decl *D) override {
+    return Action::VisitNodeIf(isa<MacroExpansionDecl>(D));
+  }
+};
+
 } // end anonymous namespace
 
 SourceLoc swift::getFixItLocForVarToLet(VarDecl *var) {
@@ -5181,6 +5253,9 @@ void swift::performAbstractFuncDeclDiagnostics(AbstractFunctionDecl *AFD) {
   }
 
   auto *body = AFD->getBody();
+
+  if (AFD->getASTContext().LangOpts.hasFeature(Feature::BecomeStatements))
+    BecomeUsageChecker(AFD).check();
 
   // If the function has an opaque return type, check the return expressions
   // to determine the underlying type.
