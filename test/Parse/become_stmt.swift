@@ -31,6 +31,7 @@ func tryBecome(_ n: Int) -> Int {
 
 func tryBecomeThrowing(_ n: Int) throws -> Int {
   try become throwingCallee(n) // expected-error {{'try' must be placed on the tail-called expression}} {{3-7=}} {{14-14=try }}
+  // expected-error@-1 {{'become' of a throwing function is not supported yet}}
 }
 
 func tryBecomeMissingOperand() -> Int {

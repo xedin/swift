@@ -3190,8 +3190,28 @@ void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
   Expr *inner = E->getSemanticsProvidingExpr();
   if (isa<CodeCompletionExpr>(inner) || isa<ErrorExpr>(inner))
     return;
-  if (BS->getCall())
+  if (auto *call = BS->getCall()) {
+    auto *callee = call->getCalledValue(/*skipFunctionConversions=*/true);
+
+    // Neither enum case reference nor Builtin reference can be used in
+    // `become` statement because they aren't lowered as calls.
+    if (callee && (isa<EnumElementDecl>(callee) ||
+                   callee->getModuleContext()->isBuiltinModule())) {
+      Diags.diagnose(BS->getBecomeLoc(), diag::become_requires_call);
+      return;
+    }
+
+    // A call is made with an error result whenever the callee's own type
+    // throws, even if this call cannot: a 'rethrows' callee, or a generic
+    // 'throws(E)' callee with 'E' substituted by 'Never'.
+    auto *calleeDecl = dyn_cast_or_null<AbstractFunctionDecl>(callee);
+    auto *calleeTy = call->getFn()->getType()->castTo<AnyFunctionType>();
+    auto thrownError = calleeDecl ? calleeDecl->getEffectiveThrownErrorType()
+                                  : calleeTy->getEffectiveThrownErrorType();
+    if (thrownError)
+      Diags.diagnose(BS->getBecomeLoc(), diag::become_throwing_unsupported);
     return;
+  }
 
   if (auto *ice = dyn_cast<ImplicitConversionExpr>(inner)) {
     Expr *sub = ice->getSubExpr()->getSemanticsProvidingExpr();

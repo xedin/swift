@@ -972,32 +972,21 @@ void SILGenFunction::emitBecomeStmt(SILLocation loc, BecomeStmt *S) {
 
   if (!tailCall) {
     // The call was not emitted as an apply of its own, for example because it
-    // was folded into a builtin or a literal.
+    // was folded into a literal.
     diagnose(ctx, S->getBecomeLoc(), diag::become_requires_call);
     return;
   }
 
-  if (auto *tryApply = dyn_cast<TryApplyInst>(tailCall)) {
-    // A tail call that propagates an error is a musttail call with a
-    // swifterror argument, which the code generator cannot emit yet.
-    diagnose(ctx, S->getBecomeLoc(), diag::become_throwing_unsupported);
-    tryApply->setMustTailCall(false);
-    return;
-  }
+  // Sema rejects a 'become' of a function whose type throws.
+  ASSERT(!isa<TryApplyInst>(tailCall));
 
   // Mark the block with a musttail_invariant builtin at the 'become' location
   // so that if any optimization or lowering step drops the tail call,
   // compilation fails naming this 'become' rather than silently emitting an
   // ordinary call.
-  auto emptyTupleTy = SILType::getEmptyTupleType(ctx);
-  auto invariantId = ctx.getIdentifier("musttail_invariant");
-  if (auto *apply = dyn_cast<ApplyInst>(tailCall)) {
-    SILBuilderWithScope(apply)
-        .createBuiltin(RegularLocation(S), invariantId, emptyTupleTy, {}, {});
-  } else {
-    SILBuilderWithScope(tailCall)
-        .createBuiltin(RegularLocation(S), invariantId, emptyTupleTy, {}, {});
-  }
+  SILBuilderWithScope(tailCall).createBuiltin(
+      RegularLocation(S), ctx.getIdentifier("musttail_invariant"),
+      SILType::getEmptyTupleType(ctx), {}, {});
 }
 
 void StmtEmitter::visitBecomeStmt(BecomeStmt *S) {
