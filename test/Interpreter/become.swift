@@ -163,6 +163,16 @@ func largeB(_ s: Large, _ n: Int) -> Int {
   become largeA(s, n)
 }
 
+// A result returned indirectly, which each call writes straight into its
+// caller's result buffer.
+func indirectA<T>(_ t: T, _ n: Int) -> T {
+  if n == 0 { return t }
+  become indirectB(t, n - 1)
+}
+func indirectB<T>(_ t: T, _ n: Int) -> T {
+  become indirectA(t, n)
+}
+
 // CHECK: 15000000
 print(Walker(stride: 3).even(10_000_000, 0))
 // CHECK-NEXT: 10000000
@@ -177,3 +187,5 @@ print(Sub().run(10_000_000))
 print(manyA(10_000_000, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))
 // CHECK-NEXT: 7
 print(largeA(Large(a: 3, b: 0, c: 0, d: 0, e: 0, f: 4), 10_000_000))
+// CHECK-NEXT: indirect
+print(indirectA("indirect", 10_000_000))

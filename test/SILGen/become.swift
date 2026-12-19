@@ -35,3 +35,17 @@ let neverThrowingTable: [@convention(thin) (Int) throws(Never) -> Int] = []
 func callsNeverThrowingValue(_ n: Int) -> Int {
   become neverThrowingTable[0](n)
 }
+
+func indirectIdentity<T>(_ t: T) -> T { return t }
+
+// A result returned indirectly is written by the callee straight into the
+// caller's own result buffer.
+// CHECK-LABEL: sil hidden [ossa] @$s6become21callsIndirectIdentityyxxlF
+// CHECK: bb0([[OUT:%.*]] : $*T, [[T:%.*]] : $*T):
+// CHECK: apply [musttail] {{%.*}}<T>([[OUT]], [[T]])
+// CHECK-NEXT: end_formal_scope [[T]]
+// CHECK-NEXT: [[VOID:%.*]] = tuple ()
+// CHECK-NEXT: return [[VOID]]
+func callsIndirectIdentity<T>(_ t: T) -> T {
+  become indirectIdentity(t)
+}

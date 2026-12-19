@@ -78,6 +78,13 @@ func unusedLocal(_ n: Int) -> Int {
   become takeInt(c.x)
 }
 
+// Forwarding an 'inout' parameter keeps its static access open across the
+// call; the end of a static access emits no code.
+// CHECK-LABEL: sil hidden @$s16become_lifetimes12inoutForwardySiAA1SVzF
+// CHECK: [[ACCESS:%.*]] = begin_access [modify] [static] %0
+// CHECK: apply [musttail] {{%.*}}([[ACCESS]])
+// CHECK-NEXT: end_access [[ACCESS]]
+// CHECK-NEXT: return
 func inoutForward(_ s: inout S) -> Int {
   become takeInout(&s)
 }

@@ -1529,12 +1529,6 @@ NOTE(become_signature_mismatch_hint,none,
 GROUPED_ERROR(become_generic_in_embedded,GuaranteedTailCall,none,
       "'become' of a generic function is not supported in Embedded Swift, "
       "where every generic function is specialized", ())
-GROUPED_ERROR(become_needs_reabstraction,GuaranteedTailCall,none,
-      "'become' cannot guarantee a tail call because the call's result must "
-      "be reabstracted", ())
-GROUPED_ERROR(become_indirect_result,GuaranteedTailCall,none,
-      "'become' is not supported yet in a function whose result is returned "
-      "indirectly", ())
 GROUPED_ERROR(become_lost_tail_call,GuaranteedTailCall,none,
       "'become' cannot guarantee a tail call here", ())
 #define UNDEFINE_DIAGNOSTIC_MACROS
