@@ -142,3 +142,33 @@ func borrowHolderAndItem(_ h: Holder, _ c: C) -> Int { c.x }
 func borrowImmutableField(_ h: Holder, _ unused: C) -> Int {
   become borrowHolderAndItem(h, h.item)
 }
+
+// A 'super' call passes a copy of 'self', upcast. The call borrows 'self'
+// itself instead, which outlives the call, so no copy is made.
+class Base {
+  func m(_ n: Int) -> Int { n }
+}
+// CHECK-LABEL: sil hidden @$s16become_lifetimes7DerivedC1myS2iF
+// CHECK-NOT: strong_retain
+// CHECK-NOT: strong_release
+// CHECK: [[BASE:%.*]] = upcast %1 to $Base
+// CHECK-NOT: strong_retain
+// CHECK: apply [musttail] {{%.*}}(%0, [[BASE]])
+// CHECK-NEXT: return
+final class Derived: Base {
+  override func m(_ n: Int) -> Int { become super.m(n) }
+}
+
+class GenericBase<T> {
+  func m(_ n: Int) -> Int { n }
+}
+// CHECK-LABEL: sil hidden @$s16become_lifetimes14GenericDerivedC1myS2iF
+// CHECK-NOT: strong_retain
+// CHECK-NOT: strong_release
+// CHECK: [[BASE:%.*]] = upcast %1 to $GenericBase<T>
+// CHECK-NOT: strong_retain
+// CHECK: apply [musttail] {{%.*}}<T>(%0, [[BASE]])
+// CHECK-NEXT: return
+final class GenericDerived<T>: GenericBase<T> {
+  override func m(_ n: Int) -> Int { become super.m(n) }
+}
