@@ -347,12 +347,13 @@ protected:
     NumCaptures : 32
   );
 
-  SWIFT_INLINE_BITFIELD(ApplyExpr, Expr, 1+1+1+1+1,
+  SWIFT_INLINE_BITFIELD(ApplyExpr, Expr, 1+1+1+1+1+1,
     ThrowsIsSet : 1,
     ImplicitlyAsync : 1,
     ImplicitlyThrows : 1,
     NoAsync : 1,
-    ShouldApplyDistributedThunk : 1
+    ShouldApplyDistributedThunk : 1,
+    TailCall : 1
   );
 
   SWIFT_INLINE_BITFIELD_EMPTY(CallExpr, ApplyExpr);
@@ -5024,6 +5025,7 @@ protected:
     Bits.ApplyExpr.ImplicitlyThrows = false;
     Bits.ApplyExpr.NoAsync = false;
     Bits.ApplyExpr.ShouldApplyDistributedThunk = false;
+    Bits.ApplyExpr.TailCall = false;
   }
 
 public:
@@ -5140,6 +5142,11 @@ public:
   void setShouldApplyDistributedThunk(bool flag) {
     Bits.ApplyExpr.ShouldApplyDistributedThunk = flag;
   }
+
+  /// Is this the call of a 'become' statement, which is made as a guaranteed
+  /// tail call?
+  bool isTailCall() const { return Bits.ApplyExpr.TailCall; }
+  void setTailCall() { Bits.ApplyExpr.TailCall = true; }
 
   ValueDecl *getCalledValue(bool skipFunctionConversions = false) const;
 

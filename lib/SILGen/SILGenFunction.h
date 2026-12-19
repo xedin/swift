@@ -466,12 +466,6 @@ public:
   /// The current context where formal evaluation cleanups are managed.
   FormalEvaluationContext FormalEvalContext;
 
-  /// While a 'become' statement is emitted, its call: the apply or try_apply
-  /// that SILGenApply emits for it is marked [musttail] and recorded in
-  /// BecomeTailCallApply.
-  ApplyExpr *BecomeTailCall = nullptr;
-  SILInstruction *BecomeTailCallApply = nullptr;
-
   /// VarLoc - representation of an emitted local variable or constant.  There
   /// are four scenarios here:
   ///

@@ -957,36 +957,8 @@ void SILGenFunction::emitBecomeStmt(SILLocation loc, BecomeStmt *S) {
     return;
   }
 
-  // Sema has checked that the operand is a call whose result is the
-  // function's result as is. Emit it as a 'return' would be, with SILGenApply
-  // marking the call [musttail]. The cleanups the return emits after the call
-  // are moved before it, or diagnosed, by the become-tail-call-checker pass.
-  SILInstruction *tailCall = nullptr;
-  {
-    llvm::SaveAndRestore<ApplyExpr *> markCall(BecomeTailCall, S->getCall());
-    llvm::SaveAndRestore<SILInstruction *> recordCall(BecomeTailCallApply,
-                                                      nullptr);
-    emitReturnExpr(loc, E);
-    tailCall = BecomeTailCallApply;
-  }
-
-  if (!tailCall) {
-    // The call was not emitted as an apply of its own, for example because it
-    // was folded into a literal.
-    diagnose(ctx, S->getBecomeLoc(), diag::become_requires_call);
-    return;
-  }
-
-  // Sema rejects a 'become' of a function whose type throws.
-  ASSERT(!isa<TryApplyInst>(tailCall));
-
-  // Mark the block with a musttail_invariant builtin at the 'become' location
-  // so that if any optimization or lowering step drops the tail call,
-  // compilation fails naming this 'become' rather than silently emitting an
-  // ordinary call.
-  SILBuilderWithScope(tailCall).createBuiltin(
-      RegularLocation(S), ctx.getIdentifier("musttail_invariant"),
-      SILType::getEmptyTupleType(ctx), {}, {});
+  ASSERT(S->getCall() && S->getCall()->isTailCall());
+  emitReturnExpr(loc, E);
 }
 
 void StmtEmitter::visitBecomeStmt(BecomeStmt *S) {

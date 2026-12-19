@@ -1548,6 +1548,8 @@ public:
       TypeChecker::typeCheckExpression(E, DC);
     }
     BS->setResult(E);
+    if (auto *call = BS->getCall())
+      call->setTailCall();
     TypeChecker::diagnoseBecomeOperand(getASTContext(), BS);
     return BS;
   }
