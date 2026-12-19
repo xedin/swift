@@ -1769,6 +1769,8 @@ static void emitRawApply(SILGenFunction &SGF,
   // If the function is a coroutine, we need to use 'begin_apply'.
   if (substFnType->isCoroutine()) {
     assert(!substFnType->hasErrorResult());
+    // Sema rejects a 'become' of a function that yields.
+    ASSERT(!options.contains(ApplyFlags::IsMustTail));
     auto apply =
         SGF.B.createBeginApply(loc, fnValue, subs, argValues, ApplyOptions(),
                                /*specializationInfo=*/nullptr,
@@ -1783,6 +1785,15 @@ static void emitRawApply(SILGenFunction &SGF,
   if (!substFnType->hasErrorResult())
     options -= ApplyFlags::DoesNotThrow;
 
+  if (options.contains(ApplyFlags::IsMustTail)) {
+    // Mark the block with a musttail_invariant builtin so that if any
+    // optimization or lowering step drops the tail call, compilation fails
+    // naming the 'become' rather than silently emitting an ordinary call.
+    auto &ctx = SGF.getASTContext();
+    SGF.B.createBuiltin(loc, ctx.getIdentifier("musttail_invariant"),
+                        SILType::getEmptyTupleType(ctx), {}, {});
+  }
+
   // If we don't have an error result, we can make a simple 'apply'.
   if (substFnType->hasErrorResult() &&
       SGF.F.isDistributed() &&
@@ -1792,8 +1803,6 @@ static void emitRawApply(SILGenFunction &SGF,
                           /*specializationInfo=*/nullptr,
                           /*isolationCrossing=*/std::nullopt, argLocsRef);
     rawResults.push_back(result);
-    if (result->isMustTailCall())
-      SGF.BecomeTailCallApply = result;
 
   } else if (!substFnType->hasErrorResult()) {
     auto result =
@@ -1801,8 +1810,6 @@ static void emitRawApply(SILGenFunction &SGF,
                           /*specializationInfo=*/nullptr,
                           /*isolationCrossing=*/std::nullopt, argLocsRef);
     rawResults.push_back(result);
-    if (result->isMustTailCall())
-      SGF.BecomeTailCallApply = result;
 
   // Otherwise, we need to create a try_apply.
   } else {
@@ -1832,14 +1839,11 @@ static void emitRawApply(SILGenFunction &SGF,
         loc, substFnType, prevExecutor, *errorAddrOrType, suppressErrorPath);
 
     options -= ApplyFlags::DoesNotThrow;
-    auto *tryApply = SGF.B.createTryApply(
-        loc, fnValue, subs, argValues, normalBB, errorBB, options,
-        /*specializationInfo=*/nullptr,
-        /*isolationCrossing=*/std::nullopt,
-        /*normalCount=*/ProfileCounter(),
-        /*errorCount=*/ProfileCounter(), argLocsRef);
-    if (tryApply->isMustTailCall())
-      SGF.BecomeTailCallApply = tryApply;
+    SGF.B.createTryApply(loc, fnValue, subs, argValues, normalBB, errorBB,
+                         options, /*specializationInfo=*/nullptr,
+                         /*isolationCrossing=*/std::nullopt,
+                         /*normalCount=*/ProfileCounter(),
+                         /*errorCount=*/ProfileCounter(), argLocsRef);
 
     SGF.B.emitBlock(normalBB);
   }
@@ -5166,8 +5170,7 @@ CallEmission CallEmission::forApplyExpr(SILGenFunction &SGF, ApplyExpr *e) {
     auto fnTy = call->getFn()->getType()->castTo<FunctionType>();
     PreparedArguments preparedArgs(fnTy->getParams(), call->getArgs());
     emission.addCallSite(call, std::move(preparedArgs), call->isNoThrows(),
-                         call->isNoAsync(),
-                         /*isMustTail=*/call == SGF.BecomeTailCall);
+                         call->isNoAsync(), /*isMustTail=*/call->isTailCall());
 
     // For an implicitly-async call, record the target of the actor hop.
     if (auto target = call->isImplicitlyAsync()) {
