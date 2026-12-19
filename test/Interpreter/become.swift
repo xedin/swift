@@ -142,6 +142,20 @@ final class Sub: Base {
   }
 }
 
+// A 'super' call, which borrows 'self', alternating with the override that the
+// base class's method dispatches to.
+class Countdown {
+  func tick(_ n: Int, _ acc: Int) -> Int {
+    if n == 0 { return acc }
+    become tick(n - 1, acc + 1)
+  }
+}
+final class LoudCountdown: Countdown {
+  override func tick(_ n: Int, _ acc: Int) -> Int {
+    become super.tick(n, acc)
+  }
+}
+
 // More arguments than fit in registers.
 func manyA(_ a: Int, _ b: Int, _ c: Int, _ d: Int, _ e: Int, _ f: Int,
            _ g: Int, _ h: Int, _ i: Int, _ j: Int, _ k: Int) -> Int {
@@ -183,6 +197,8 @@ print(genericEven(One(), 10_000_000, 0))
 print(Base().run(10_000_000))
 // CHECK-NEXT: 20000000
 print(Sub().run(10_000_000))
+// CHECK-NEXT: 10000000
+print(LoudCountdown().tick(10_000_000, 0))
 // CHECK-NEXT: 10000000
 print(manyA(10_000_000, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0))
 // CHECK-NEXT: 7

@@ -258,7 +258,9 @@ private func checkAndPrepare(tailCall apply: FullApplySite, _ context: FunctionP
   var toEraseAfterCall: [Instruction] = []
   let canEraseDestroyOfOwned = { (inst: Instruction) -> Bool in
     guard let dv = inst as? DestroyValueInst else { return false }
-    return plusZeroBorrows.contains { $0.loadToReplace != nil && $0.owned === dv.destroyedValue }
+    return plusZeroBorrows.contains {
+      ($0.loadToReplace != nil || $0.copyToReplace != nil) && $0.owned === dv.destroyedValue
+    }
   }
   for inst in paths[0] {
     if let endBorrow = inst as? EndBorrowInst,
@@ -302,7 +304,20 @@ private func checkAndPrepare(tailCall apply: FullApplySite, _ context: FunctionP
 
   let builder = Builder(before: apply, context)
   for borrow in plusZeroBorrows {
-    if let load = borrow.loadToReplace {
+    if let copy = borrow.copyToReplace {
+      var replacement = copy.copy.fromValue
+      for cast in copy.casts.reversed() {
+        switch cast {
+        case is UpcastInst:
+          replacement = builder.createUpcast(from: replacement, to: cast.type)
+        case is UncheckedRefCastInst:
+          replacement = builder.createUncheckedRefCast(from: replacement, to: cast.type)
+        default:
+          fatalError("not a cast of a copy of a guaranteed parameter")
+        }
+      }
+      borrow.operand.set(to: replacement, context)
+    } else if let load = borrow.loadToReplace {
       let loadBuilder = Builder(before: load, context)
       let lb = loadBuilder.createLoadBorrow(fromAddress: load.address)
       let unowned = loadBuilder.createUncheckedOwnership(operand: lb, forwardingOwnership: .unowned)
@@ -328,6 +343,14 @@ private func checkAndPrepare(tailCall apply: FullApplySite, _ context: FunctionP
   for borrow in plusZeroBorrows {
     if let bbi = borrow.beginBorrow, bbi.uses.isEmpty {
       context.erase(instruction: bbi)
+    }
+    if let copy = borrow.copyToReplace {
+      for inst in copy.casts + [copy.copy] {
+        for use in Array(inst.uses) where use.instruction is DestroyValueInst || use.instruction is DebugValueInst {
+          context.erase(instruction: use.instruction)
+        }
+        context.erase(instruction: inst)
+      }
     }
     if let load = borrow.loadToReplace {
       // Erase any remaining destroys/debug_values before erasing the dead +1 load.
@@ -357,15 +380,53 @@ private func checkAndPrepare(tailCall apply: FullApplySite, _ context: FunctionP
 }
 
 /// A +1 copy loaded from storage that outlives the tail call (a 'let' global or
-/// an immutable property of a borrowed/forwarded parameter), borrowed only by
-/// `apply`. Replacing `load [copy]` with a +0 borrow (or releasing the +1 copy
-/// before `apply`) leaves the underlying value alive at +0 for the whole call
-/// with zero retain/release traffic even at `-Onone`.
+/// an immutable property of a borrowed/forwarded parameter), or a +1 copy of a
+/// guaranteed parameter, borrowed only by `apply`. Replacing `load [copy]` with
+/// a +0 borrow, passing the parameter itself (or releasing the +1 copy before
+/// `apply`) leaves the underlying value alive at +0 for the whole call with
+/// zero retain/release traffic even at `-Onone`.
 private struct PlusZeroBorrow {
   let operand: Operand
   let beginBorrow: BeginBorrowInst?
   let owned: Value
   let loadToReplace: LoadInst?
+  let copyToReplace: CopyOfGuaranteedParameter?
+}
+
+/// A copy of a guaranteed parameter and the casts between it and the call's
+/// operand, starting at the operand, like the upcast copy of 'self' that a
+/// 'super' call passes.
+private struct CopyOfGuaranteedParameter {
+  let copy: CopyValueInst
+  let casts: [SingleValueInstruction]
+}
+
+private func copyOfGuaranteedParameter(_ value: Value) -> CopyOfGuaranteedParameter? {
+  var casts: [SingleValueInstruction] = []
+  var v = value
+  while true {
+    let next: Value
+    switch v {
+    case let ui as UpcastInst:
+      casts.append(ui)
+      next = ui.fromInstance
+    case let urci as UncheckedRefCastInst:
+      casts.append(urci)
+      next = urci.fromInstance
+    case let copy as CopyValueInst:
+      guard let arg = copy.fromValue as? FunctionArgument, arg.ownership == .guaranteed else {
+        return nil
+      }
+      return CopyOfGuaranteedParameter(copy: copy, casts: casts)
+    default:
+      return nil
+    }
+    // The copy and the casts are erased once the operand no longer uses them.
+    guard next.uses.allSatisfy({ $0.instruction === v.definingInstruction || $0.instruction is DebugValueInst }) else {
+      return nil
+    }
+    v = next
+  }
 }
 
 private func findPlusZeroBorrows(for apply: FullApplySite, in function: Function) -> [PlusZeroBorrow] {
@@ -387,7 +448,11 @@ private func findPlusZeroBorrows(for apply: FullApplySite, in function: Function
       }
       return use == op || use.instruction is DestroyValueInst || use.instruction is DebugValueInst
     }
-    guard borrowUsesOk && ownedUsesOk,
+    guard borrowUsesOk && ownedUsesOk else {
+      continue
+    }
+    let copyToReplace = copyOfGuaranteedParameter(owned)
+    guard copyToReplace != nil ||
           isLoadedFromImmutableStorageOutlivingCall(owned, in: function, apply: apply) else {
       continue
     }
@@ -401,7 +466,8 @@ private func findPlusZeroBorrows(for apply: FullApplySite, in function: Function
       loadToReplace = load
     }
     claimedOwned.append(owned)
-    result.append(PlusZeroBorrow(operand: op, beginBorrow: beginBorrow, owned: owned, loadToReplace: loadToReplace))
+    result.append(PlusZeroBorrow(operand: op, beginBorrow: beginBorrow, owned: owned,
+                                 loadToReplace: loadToReplace, copyToReplace: copyToReplace))
   }
   return result
 }
