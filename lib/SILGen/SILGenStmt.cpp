@@ -933,36 +933,9 @@ void SILGenFunction::emitReturnExpr(SILLocation branchLoc,
   Cleanups.emitBranchAndCleanups(ReturnDest, branchLoc, directResults);
 }
 
-void SILGenFunction::emitBecomeStmt(SILLocation loc, BecomeStmt *S) {
-  Expr *E = S->getResult();
-  auto &ctx = getASTContext();
-
-  // A guaranteed tail call with an indirect (address-only) result is not
-  // supported yet; emit an ordinary return so that the SIL stays valid.
-  if (F.getConventions().hasIndirectSILResults()) {
-    diagnose(ctx, S->getBecomeLoc(), diag::become_indirect_result);
-    emitReturnExpr(loc, E);
-    return;
-  }
-
-  // Reabstracting the call's result would run code between the call and the
-  // return.
-  auto retTy = E->getType()->getCanonicalType();
-  AbstractionPattern origRetTy =
-      TypeContext ? TypeContext->OrigType.getFunctionResultType()
-                  : AbstractionPattern(retTy);
-  if (getLoweredType(origRetTy, retTy) != getLoweredType(retTy)) {
-    diagnose(ctx, S->getBecomeLoc(), diag::become_needs_reabstraction);
-    emitReturnExpr(loc, E);
-    return;
-  }
-
-  ASSERT(S->getCall() && S->getCall()->isTailCall());
-  emitReturnExpr(loc, E);
-}
-
 void StmtEmitter::visitBecomeStmt(BecomeStmt *S) {
-  SGF.emitBecomeStmt(RegularLocation(S), S);
+  ASSERT(S->getCall() && S->getCall()->isTailCall());
+  SGF.emitReturnExpr(RegularLocation(S), S->getResult());
 }
 
 void StmtEmitter::visitReturnStmt(ReturnStmt *S) {

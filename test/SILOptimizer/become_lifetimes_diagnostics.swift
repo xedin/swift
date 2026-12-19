@@ -60,3 +60,39 @@ func computedPropertyInout(_ n: inout Int) -> Int {
 func staticAccess(_ n: inout Int) -> Int {
   become takeInoutInt(&n)
 }
+
+// A value of an address-only type that the caller owns is in the caller's
+// frame, which the callee would reuse.
+func addressOnlyIdentity<T>(_ t: T) -> T { t }
+func addressOnlyInoutIdentity<T>(_ t: inout T) -> T { t }
+func addressOnlyConsumingIdentity<T>(_ t: consuming T) -> T { t }
+
+func localAddressOnly<T>(_ t: T) -> T {
+  let local = t
+  become addressOnlyIdentity(local)
+  // expected-error@-1 {{'become' cannot guarantee a tail call because the call borrows a value that the caller owns}}
+  // expected-note@-2 {{pass the value to a 'consuming' parameter so that the callee owns it}}
+}
+
+func localAddressOnlyInout<T>(_ t: T) -> T {
+  var local = t
+  become addressOnlyInoutIdentity(&local)
+  // expected-error@-1 {{'become' cannot guarantee a tail call because the call borrows a value that the caller owns}}
+  // expected-note@-2 {{pass the value to a 'consuming' parameter so that the callee owns it}}
+}
+
+// TODO(diagnostics): The note is wrong here, shouldn't suggest `consuming` parameter
+func consumingAddressOnly<T>(_ t: consuming T) -> T {
+  become addressOnlyConsumingIdentity(consume t)
+  // expected-error@-1 {{'become' cannot guarantee a tail call because the call borrows a value that the caller owns}}
+  // expected-note@-2 {{pass the value to a 'consuming' parameter so that the callee owns it}}
+}
+
+// Forwarding the caller's own address-only parameters, borrowed or 'inout',
+// needs nothing from its frame.
+func forwardAddressOnly<T>(_ t: T) -> T {
+  become addressOnlyIdentity(t)
+}
+func forwardAddressOnlyInout<T>(_ t: inout T) -> T {
+  become addressOnlyInoutIdentity(&t)
+}

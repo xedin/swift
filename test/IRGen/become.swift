@@ -35,3 +35,29 @@ let handlers: [Handler] = [pong]
 // CHECK-LABEL: define {{.*}} @"$s6become8dispatchyS2iF"(
 // CHECK:       musttail call swiftcc i64 %{{.*}}(i64 %0)
 func dispatch(_ n: Int) -> Int { become handlers[n & 0](n) }
+
+// A result returned indirectly is written by the callee straight into the
+// caller's own result buffer.
+// CHECK-LABEL: define {{.*}} @"$s6become21callsIndirectIdentityyxxlF"(ptr noalias sret(%swift.opaque) %0, ptr noalias %1, ptr %T)
+// CHECK:       musttail call swiftcc void @"$s6become16indirectIdentityyxxlF"(ptr noalias sret(%swift.opaque) %0, ptr noalias %1, ptr %T)
+// CHECK-NEXT:  ret void
+func callsIndirectIdentity<T>(_ t: T) -> T { become indirectIdentity(t) }
+func indirectIdentity<T>(_ t: T) -> T { t }
+
+protocol P {}
+// CHECK-LABEL: define {{.*}} @"$s6become24callsIndirectExistentialyAA1P_pAaC_pF"(ptr noalias sret(%T6become1PP) {{.*}}%0, ptr noalias {{.*}}%1)
+// CHECK:       musttail call swiftcc void @"$s6become19indirectExistentialyAA1P_pAaC_pF"(ptr noalias sret(%T6become1PP) {{.*}}%0, ptr noalias {{.*}}%1)
+// CHECK-NEXT:  ret void
+func callsIndirectExistential(_ p: any P) -> any P { become indirectExistential(p) }
+func indirectExistential(_ p: any P) -> any P { p }
+
+// A method of a generic type passes 'self' indirectly, after the type's
+// metadata, alongside its indirect result.
+struct Holder<T> {
+  var value: T
+  // CHECK-LABEL: define {{.*}} @"$s6become6HolderV4readxyF"(ptr noalias sret(%swift.opaque) %0, ptr %"Holder<T>", ptr noalias swiftself %1)
+  // CHECK:       musttail call swiftcc void @"$s6become6HolderV6unwrapxyF"(ptr noalias sret(%swift.opaque) %0, ptr %"Holder<T>", ptr noalias swiftself %1)
+  // CHECK-NEXT:  ret void
+  func read() -> T { become unwrap() }
+  func unwrap() -> T { value }
+}
