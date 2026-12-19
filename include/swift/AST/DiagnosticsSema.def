@@ -1517,6 +1517,8 @@ GROUPED_ERROR(become_requires_call, GuaranteedTailCall, none,
       "'become' requires a function or method call", ())
 GROUPED_ERROR(become_throwing_unsupported, GuaranteedTailCall, none,
       "'become' of a throwing function is not supported yet", ())
+GROUPED_ERROR(become_yielding_callee, GuaranteedTailCall, none,
+      "'become' cannot call a function that yields a value", ())
 GROUPED_ERROR(become_no_existential_open_or_erasure,GuaranteedTailCall,none,
       "'become' does not support opening or erasure of existential values", ())
 GROUPED_ERROR(become_result_conversion,GuaranteedTailCall,none,
