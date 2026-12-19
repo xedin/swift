@@ -1,6 +1,7 @@
-// RUN: %target-typecheck-verify-swift -enable-experimental-feature BecomeStatements -enable-builtin-module
+// RUN: %target-typecheck-verify-swift -enable-experimental-feature BecomeStatements -enable-experimental-feature SingleYieldFunctions -enable-builtin-module
 
 // REQUIRES: swift_feature_BecomeStatements
+// REQUIRES: swift_feature_SingleYieldFunctions
 
 import Builtin
 
@@ -199,6 +200,27 @@ func throwsNeverTail(_ n: Int) -> Int {
 func throwsGeneric<E: Error>(_ n: Int, _: E.Type) throws(E) -> Int { n }
 func throwsGenericNeverTail(_ n: Int) -> Int {
   become throwsGeneric(n, Never.self) // expected-error {{'become' of a throwing function is not supported yet}}
+}
+
+// The caller resumes a function that yields after using the yielded value.
+func yieldsCount(_ n: Int) -> yield Int { yield n }
+func yieldsIdentity<T>(_ t: T) -> yield T { yield t }
+struct Counter {
+  var value = 0
+  func borrowed() -> yield borrow Int { yield value }
+}
+func yieldingTail(_ n: Int) -> Int {
+  become yieldsCount(n) // expected-error {{'become' cannot call a function that yields a value}}
+}
+func yieldingGenericTail(_ n: Int) -> Int {
+  become yieldsIdentity(n) // expected-error {{'become' cannot call a function that yields a value}}
+}
+func yieldingMethodTail(_ c: Counter) -> Int {
+  become c.borrowed() // expected-error {{'become' cannot call a function that yields a value}}
+}
+func yieldingValueTail(_ n: Int) -> Int {
+  let f = yieldsCount
+  become f(n) // expected-error {{'become' cannot call a function that yields a value}}
 }
 
 // An enum case is constructed, not called.

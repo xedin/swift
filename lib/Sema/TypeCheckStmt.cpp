@@ -3201,11 +3201,18 @@ void TypeChecker::diagnoseBecomeOperand(ASTContext &ctx, BecomeStmt *BS) {
       return;
     }
 
+    auto *calleeTy = call->getFn()->getType()->castTo<AnyFunctionType>();
+
+    // The caller resumes a coroutine after using what it yields.
+    if (calleeTy->isCoroutine()) {
+      Diags.diagnose(BS->getBecomeLoc(), diag::become_yielding_callee);
+      return;
+    }
+
     // A call is made with an error result whenever the callee's own type
     // throws, even if this call cannot: a 'rethrows' callee, or a generic
     // 'throws(E)' callee with 'E' substituted by 'Never'.
     auto *calleeDecl = dyn_cast_or_null<AbstractFunctionDecl>(callee);
-    auto *calleeTy = call->getFn()->getType()->castTo<AnyFunctionType>();
     auto thrownError = calleeDecl ? calleeDecl->getEffectiveThrownErrorType()
                                   : calleeTy->getEffectiveThrownErrorType();
     if (thrownError)
